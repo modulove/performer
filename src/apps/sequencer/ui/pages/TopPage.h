@@ -59,7 +59,6 @@ private:
     Mode _lastMode;
 
     // Track bank state (0 = tracks 0-7, 1 = tracks 8-15)
-    int _trackBank = 0;
 
     // For double-tap detection
     uint32_t _lastTrackPressTime[8] = {0};

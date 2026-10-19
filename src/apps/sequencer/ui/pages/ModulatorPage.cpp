@@ -26,9 +26,9 @@ ModulatorPage::ModulatorPage(PageManager &manager, PageContext &context) :
 void ModulatorPage::enter() {
     _selectedModulator = _project.selectedModulatorIndex();
     // Initialize routing overlay values based on current modulator index
-    _routingCCNum = _selectedModulator;  // Default: Mod 1 → CC 0, Mod 2 → CC 1, etc.
+    _routingCCNum = _selectedModulator;  // Default: Mod 1>CC 0, Mod 2>CC 1, etc.
     _routingTargetType = RoutingTargetType::Midi;  // Default to MIDI
-    _routingTargetIndex = _selectedModulator + 8;  // Default: Mod 1 → MIDI 9, Mod 2 → MIDI 10, etc.
+    _routingTargetIndex = _selectedModulator + 8;  // Default: Mod 1>MIDI 9, Mod 2>MIDI 10, etc.
     _routingEventIsCC = true;  // Default to CC mode
 }
 
@@ -220,7 +220,7 @@ void ModulatorPage::draw(Canvas &canvas) {
         if (hasRouting) {
             routingSummary(" / ");
         }
-        routingSummary("CV%d ±%dV", cvIndex + 1, modulator.cvScale());
+        routingSummary("CV%d +-%dV", cvIndex + 1, modulator.cvScale());
         hasRouting = true;
     }
 
@@ -254,7 +254,7 @@ void ModulatorPage::draw(Canvas &canvas) {
         case RoutingFunction::Event:
             if (_routingTargetType == RoutingTargetType::CV) {
                 paramNameStr("SCALE");
-                valueStr("±%dV", modulator.cvScale());
+                valueStr("+-%dV", modulator.cvScale());
             } else {
                 paramNameStr("EVENT");
                 valueStr("%s", _routingEventIsCC ? "CC" : "Note");
@@ -1034,52 +1034,50 @@ void ModulatorPage::contextAction(int index) {
     }
 }
 
-void ModulatorPage::quickMapToOutput(int outputIndex) {
-    if (outputIndex >= CONFIG_MIDI_OUTPUT_COUNT) return;
-
-    // Lock the engine to prevent race conditions with the free-mode modulator tick loop
-    _engine.lock();
-
-    // Clear any existing CV routing for this modulator to prevent conflicts
+// Remove this modulator from every CV output (a modulator drives at most one target).
+// Caller must hold the engine lock.
+void ModulatorPage::clearCvRoutingForSelected() {
     for (int i = 0; i < CONFIG_CV_OUTPUT_CHANNELS; ++i) {
         if (_project.cvOutputModulator(i) == (_selectedModulator + 1)) {
-            _project.setCvOutputModulator(i, 0);  // Clear this CV routing
+            _project.setCvOutputModulator(i, 0);
         }
     }
+}
+
+void ModulatorPage::quickMapToOutput(int outputIndex) {
+    if (outputIndex >= CONFIG_MIDI_OUTPUT_COUNT) return;
 
     auto &output = _project.midiOutput().output(outputIndex);
 
     // Check if this MIDI output is already in use for Note events (track routing)
     if (output.event() == MidiOutput::Output::Event::Note) {
-        _engine.unlock();
         showMessage(FixedStringBuilder<32>("MIDI Out %d used by track", outputIndex + 1), 3000);
         return;  // Don't overwrite track routing
     }
 
-    if (_routingToCC) {
-        // CC Mode: Set up modulator as CC source
-        output.setEvent(MidiOutput::Output::Event::ControlChange);
-
-        // Set control source to current modulator
-        int modSource = int(MidiOutput::Output::ControlSource::FirstModulator) + _selectedModulator;
-        output.setControlSource(MidiOutput::Output::ControlSource(modSource));
-
-        // Use the CC number from popup
-        output.setControlNumber(_routingCCNumber);
-
-        // Set target to MIDI port, channel = output number + 1
-        output.target().setPort(Types::MidiPort::Midi);
-        output.target().setChannel(outputIndex);
-
-        _engine.unlock();
-        showMessage(FixedStringBuilder<32>("Mod %d → Out %d CC%d",
-            _selectedModulator + 1, outputIndex + 1, _routingCCNumber), 2000);
-    } else {
+    if (!_routingToCC) {
         // Note Mode: Route modulator to MIDI channel as note/gate (not implemented yet)
-        // This could be used for envelope triggers, etc.
-        _engine.unlock();
         showMessage("Note mode not implemented", 2000);
+        return;
     }
+
+    // the engine reads these fields while ticking/sending; update them atomically
+    _engine.lock();
+    clearCvRoutingForSelected();
+
+    // CC Mode: Set up modulator as CC source
+    output.setEvent(MidiOutput::Output::Event::ControlChange);
+    int modSource = int(MidiOutput::Output::ControlSource::FirstModulator) + _selectedModulator;
+    output.setControlSource(MidiOutput::Output::ControlSource(modSource));
+    output.setControlNumber(_routingCCNumber);
+
+    // Set target to MIDI port, channel = output number + 1
+    output.target().setPort(Types::MidiPort::Midi);
+    output.target().setChannel(outputIndex);
+    _engine.unlock();
+
+    showMessage(FixedStringBuilder<32>("Mod %d>Out %d CC%d",
+        _selectedModulator + 1, outputIndex + 1, _routingCCNumber), 2000);
 }
 
 void ModulatorPage::loadRoutingFromMidiOutput() {
@@ -1125,8 +1123,8 @@ void ModulatorPage::loadRoutingFromMidiOutput() {
         // If not found anywhere, set defaults based on modulator index
         if (!foundInCV) {
             _routingTargetType = RoutingTargetType::Midi;
-            _routingTargetIndex = _selectedModulator + 8;  // Default: Mod 1→MIDI 9, etc.
-            _routingCCNum = _selectedModulator;  // Default: Mod 1→CC 0, etc.
+            _routingTargetIndex = _selectedModulator + 8;  // Default: Mod 1>MIDI 9, etc.
+            _routingCCNum = _selectedModulator;  // Default: Mod 1>CC 0, etc.
             _routingEventIsCC = true;
         }
     }
@@ -1151,61 +1149,48 @@ void ModulatorPage::applyRoutingToMidiOutput() {
         }
     }
 
-    // Lock the engine to prevent race conditions with the free-mode modulator tick loop
-    _engine.lock();
-
-    // First, clear any existing CV routing for this modulator to prevent conflicts
-    for (int i = 0; i < CONFIG_CV_OUTPUT_CHANNELS; ++i) {
-        if (_project.cvOutputModulator(i) == (_selectedModulator + 1)) {
-            _project.setCvOutputModulator(i, 0);  // Clear this CV routing
-        }
-    }
-
     if (_routingTargetType == RoutingTargetType::Midi) {
         // Apply routing overlay settings to the selected MIDI output
         auto &output = _project.midiOutput().output(_routingTargetIndex);
 
-        // Check if this MIDI output is already in use for Note events (track routing)
-        // Modulators use CC events, so we can't overwrite Note events
+        // Modulators use CC events, so we can't overwrite Note events (track routing).
+        // CV routing is only cleared once the new mapping succeeds.
         if (output.event() == MidiOutput::Output::Event::Note) {
-            _engine.unlock();
             showMessage(FixedStringBuilder<32>("MIDI Out %d used by track", _routingTargetIndex + 1), 3000);
-            return;  // Don't overwrite track routing
+            return;
         }
 
-        if (_routingEventIsCC) {
-            // CC Mode: Set up modulator as CC source
-            output.setEvent(MidiOutput::Output::Event::ControlChange);
-
-            // Set control source to current modulator
-            int modSource = int(MidiOutput::Output::ControlSource::FirstModulator) + _selectedModulator;
-            output.setControlSource(MidiOutput::Output::ControlSource(modSource));
-
-            // Use the CC number from overlay (validate 0-127 range)
-            int ccNum = utils::clamp(_routingCCNum, 0, 127);
-            output.setControlNumber(ccNum);
-
-            // Set target to MIDI port
-            // For outputs 9-16 (index 8-15), map to MIDI channels 1-8 (index 0-7)
-            output.target().setPort(Types::MidiPort::Midi);
-            int midiChannel = _routingTargetIndex >= 8 ? _routingTargetIndex - 8 : _routingTargetIndex;
-            output.target().setChannel(midiChannel);
-
-            _engine.unlock();
-            showMessage(FixedStringBuilder<32>("Mod %d → Out %d → MIDI %d CC%d",
-                _selectedModulator + 1, _routingTargetIndex + 1, midiChannel + 1, _routingCCNum), 2000);
-        } else {
+        if (!_routingEventIsCC) {
             // Note Mode: Not fully supported yet for modulators
-            _engine.unlock();
             showMessage("Note mode not supported", 2000);
+            return;
         }
-    } else {
-        // CV output routing - assign modulator to CV output
-        // The modulator value will be added to the track's CV output
-        _project.setCvOutputModulator(_routingTargetIndex, _selectedModulator + 1);  // 1-8 = Mod 1-8
 
+        // For outputs 9-16 (index 8-15), map to MIDI channels 1-8 (index 0-7)
+        int midiChannel = _routingTargetIndex >= 8 ? _routingTargetIndex - 8 : _routingTargetIndex;
+        int ccNum = utils::clamp(_routingCCNum, 0, 127);
+
+        // the engine reads these fields while ticking/sending; update them atomically
+        _engine.lock();
+        clearCvRoutingForSelected();
+        output.setEvent(MidiOutput::Output::Event::ControlChange);
+        int modSource = int(MidiOutput::Output::ControlSource::FirstModulator) + _selectedModulator;
+        output.setControlSource(MidiOutput::Output::ControlSource(modSource));
+        output.setControlNumber(ccNum);
+        output.target().setPort(Types::MidiPort::Midi);
+        output.target().setChannel(midiChannel);
         _engine.unlock();
-        showMessage(FixedStringBuilder<32>("Mod %d → CV %d + Track",
+
+        showMessage(FixedStringBuilder<32>("Mod %d>Out %d>MIDI %d CC%d",
+            _selectedModulator + 1, _routingTargetIndex + 1, midiChannel + 1, ccNum), 2000);
+    } else {
+        // CV output routing - the modulator value is added to the track's CV output
+        _engine.lock();
+        clearCvRoutingForSelected();
+        _project.setCvOutputModulator(_routingTargetIndex, _selectedModulator + 1);  // 1-8 = Mod 1-8
+        _engine.unlock();
+
+        showMessage(FixedStringBuilder<32>("Mod %d>CV %d + Track",
             _selectedModulator + 1, _routingTargetIndex + 1), 2000);
     }
 }

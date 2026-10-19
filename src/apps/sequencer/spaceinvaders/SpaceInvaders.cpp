@@ -454,8 +454,9 @@ void Game::update(float dt, Inputs &inputs, Outputs &outputs) {
                     // Check invader hits
                     bool hit = false;
                     _invaders.forEachRemove([&](Invader &invader) {
-                        float dx = projectile.x() - invader.x();
-                        float dy = projectile.y() - invader.y();
+                        // invaders are drawn with (x, y) as top-left: test against the centre
+                        float dx = projectile.x() - (invader.x() + InvaderWidth / 2.f);
+                        float dy = projectile.y() - (invader.y() + InvaderHeight / 2.f);
                         if (std::abs(dx) < InvaderWidth / 2.f && std::abs(dy) < InvaderHeight / 2.f) {
                             // Hit!
                             int points = (invader.type() == Invader::Type3) ? 30 :
@@ -530,8 +531,9 @@ void Game::update(float dt, Inputs &inputs, Outputs &outputs) {
                     setState(State::Lose);
                 } else {
                     // Respawn player
+                    int score = _player.score();  // reset() zeroes the score
                     _player.reset();
-                    _player.setScore(_player.score());  // Keep score
+                    _player.setScore(score);
                     _player.setLives(lives);
                 }
             }

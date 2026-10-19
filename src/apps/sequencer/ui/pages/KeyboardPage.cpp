@@ -495,7 +495,8 @@ void KeyboardPage::keyPress(KeyPressEvent &event) {
     // Only handle keyboard-specific actions when PAGE is NOT held
     if (!key.pageModifier() && key.isTrackSelect()) {
         int trackButton = key.trackSelect();
-        int targetTrack = (_trackBank * 8) + trackButton;
+        int trackBank = _project.selectedTrackIndex() / 8;
+        int targetTrack = (trackBank * 8) + trackButton;
 
         for (int i = 0; i < 16; ++i) {
             if (_keyStates[i].pressed) {
@@ -508,8 +509,7 @@ void KeyboardPage::keyPress(KeyPressEvent &event) {
 
         if (_lastTrackPressed == trackButton &&
             (now - _lastTrackPressTime[trackButton]) < doubleTapWindow) {
-            targetTrack = ((1 - _trackBank) * 8) + trackButton;
-            _trackBank = 1 - _trackBank;
+            targetTrack = ((1 - trackBank) * 8) + trackButton;
             _lastTrackPressed = -1;
         } else {
             _lastTrackPressed = trackButton;

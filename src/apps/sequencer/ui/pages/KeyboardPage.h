@@ -42,7 +42,6 @@ private:
     uint32_t _lastPerformerPressTicks = 0;
 
     // Track switching with double-tap
-    int _trackBank = 0;  // 0 = tracks 0-7, 1 = tracks 8-15
     uint32_t _lastTrackPressTime[8] = {0};
     int _lastTrackPressed = -1;
 

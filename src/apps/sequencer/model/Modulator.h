@@ -417,7 +417,7 @@ public:
     }
 
     void printCvScale(StringBuilder &str) const {
-        str("±%dV", cvScale());
+        str("+-%dV", cvScale());
     }
 
     // bipolar (for ADSR: false=unipolar 0-127, true=bipolar -64 to +63)

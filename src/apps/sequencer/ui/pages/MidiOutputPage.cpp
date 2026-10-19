@@ -247,7 +247,7 @@ void MidiOutputPage::applyComprehensivePreset() {
     // Resume engine after modifications
     _engine.resume();
 
-    showMessage("Preset: T9-16→MIDI1-8 Note", 2500);
+    showMessage("Preset: T9-16>MIDI1-8 Note", 2500);
 }
 
 void MidiOutputPage::setSelectedFunction(Function function) {

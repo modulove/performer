@@ -45,6 +45,7 @@ private:
     void contextShow();
     void contextAction(int index);
     void quickMapToOutput(int outputIndex);
+    void clearCvRoutingForSelected();
     void showRoutingPopup();
     void loadRoutingFromMidiOutput();
     void applyRoutingToMidiOutput();

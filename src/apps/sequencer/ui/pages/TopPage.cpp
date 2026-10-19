@@ -146,9 +146,13 @@ void TopPage::keyPress(KeyPressEvent &event) {
         return;
     }
 
+    // The bank is always derived from the selected track, so LEDs, pages and the
+    // track buttons can never disagree. Double tap a track button to switch bank.
+    int trackBank = _project.selectedTrackIndex() / 8;
+
     if (key.isTrackSelect()) {
         int trackButton = key.trackSelect();  // Returns 0-7
-        int targetTrack = (_trackBank * 8) + trackButton;
+        int targetTrack = (trackBank * 8) + trackButton;
 
         // Double-tap detection: Toggle between track N and track N+8
         uint32_t now = os::ticks();
@@ -157,9 +161,13 @@ void TopPage::keyPress(KeyPressEvent &event) {
         if (_lastTrackPressed == trackButton &&
             (now - _lastTrackPressTime[trackButton]) < doubleTapWindow) {
             // Double tap detected - toggle to opposite bank's same button
-            targetTrack = ((1 - _trackBank) * 8) + trackButton;
-            _trackBank = 1 - _trackBank;  // Switch bank
+            targetTrack = ((1 - trackBank) * 8) + trackButton;
             _lastTrackPressed = -1;  // Reset to avoid triple-tap
+            _project.setSelectedTrackIndex(targetTrack);
+            event.consume();
+            // double tap = bank switch; don't also fall into the upstream
+            // "double tap track -> sequence edit" gesture on the other bank's track
+            return;
         } else {
             _lastTrackPressed = trackButton;
             _lastTrackPressTime[trackButton] = now;
