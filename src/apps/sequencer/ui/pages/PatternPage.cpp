@@ -285,7 +285,7 @@ void PatternPage::keyPress(KeyPressEvent &event) {
         event.consume();
     }
 
-    if (key.isStep()) {
+    if (key.isStep() && key.step() < CONFIG_PATTERN_COUNT) {
         int pattern = key.step();
 
         if (key.shiftModifier()) {
@@ -335,8 +335,10 @@ void PatternPage::encoder(EncoderEvent &event) {
 
     // UX-19: Hold track + encoder = change that track's pattern (performance feature!)
     bool anyTrackHeld = false;
-    for (int track = 0; track < CONFIG_TRACK_COUNT; ++track) {
-        if (pageKeyState()[MatrixMap::fromTrack(track % 8)]) {
+    int trackOffset = (_project.selectedTrackIndex() >= 8) ? 8 : 0;
+    for (int i = 0; i < 8; ++i) {
+        int track = trackOffset + i;
+        if (pageKeyState()[MatrixMap::fromTrack(i)]) {
             // Track button is held - change that track's pattern
             int currentPattern = playState.trackState(track).pattern();
             int newPattern = clamp(currentPattern + event.value(), 0, CONFIG_PATTERN_COUNT - 1);

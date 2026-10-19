@@ -25,7 +25,7 @@ KeyboardPage::KeyboardPage(PageManager &manager, PageContext &context) :
 
 void KeyboardPage::enter() {
     _selectedTrackIndex = _project.selectedTrackIndex();
-    _octave = 4;
+    _octave = 5;  // base note 60 = C4 = 0V
     _frameOffset = 0;
     _rootOffset = 0;
     _lastNotePlayed = -1;  // Reset last note on page enter
@@ -86,7 +86,7 @@ int KeyboardPage::noteForKey(int step) const {
         // S3 = gap after white key 1 (between white key 1 and 2)
         // ... etc.
 
-        int lowerWhite, upperWhite;
+        int lowerWhite = -1, upperWhite = -1;
 
         if (step == 0) {
             // S1: Gap before first white key
@@ -109,6 +109,10 @@ int KeyboardPage::noteForKey(int step) const {
             upperWhite = whiteKeyNotes[step];
         }
 
+        if (lowerWhite < 0 || upperWhite < 0) {
+            return -1;  // no white key below the window (octave 0, root C)
+        }
+
         // Check if there's a black key between these two white keys
         if (upperWhite - lowerWhite == 2) {
             // There's exactly one semitone gap = black key exists
@@ -128,7 +132,10 @@ void KeyboardPage::playNote(int step) {
 
     // Send note through selected track's engine monitoring system (same as MIDI keyboard input)
     // This allows live playback and recording on the selected track
+    // the engine task normally owns RecordHistory; lock it so we don't race it
+    _engine.lock();
     _engine.trackEngine(_selectedTrackIndex).monitorMidi(_engine.tick(), MidiMessage::makeNoteOn(0, note, 100));
+    _engine.unlock();
 
     _keyStates[step].pressed = true;
     _keyStates[step].note = note;
@@ -141,7 +148,9 @@ void KeyboardPage::releaseNote(int step) {
     int note = _keyStates[step].note;
 
     // Send note off through selected track's engine monitoring system
+    _engine.lock();
     _engine.trackEngine(_selectedTrackIndex).monitorMidi(_engine.tick(), MidiMessage::makeNoteOff(0, note));
+    _engine.unlock();
 
     _keyStates[step].pressed = false;
     _keyStates[step].note = -1;
@@ -327,6 +336,14 @@ void KeyboardPage::draw(Canvas &canvas) {
         }
     }
 
+    // Step indicator only makes sense (and is only type-safe) on note tracks
+    if (!isNoteTrack()) {
+        canvas.setFont(Font::Tiny);
+        canvas.setColor(Color::Medium);
+        canvas.drawTextCentered(0, startY + whiteKeyHeight + 1, 256, 8, "NOT A NOTE TRACK");
+        return;
+    }
+
     // Draw step indicator below keyboard
     const auto &sequence = _project.selectedNoteSequence();
     const auto &trackEngine = _engine.selectedTrackEngine().as<NoteTrackEngine>();
@@ -434,13 +451,15 @@ void KeyboardPage::keyDown(KeyEvent &event) {
 void KeyboardPage::keyUp(KeyEvent &event) {
     const auto &key = event.key();
 
-    if (key.isStep() && !key.pageModifier()) {
+    if (key.isStep()) {
         int step = key.step();
-        if (noteForKey(step) >= 0) {
-            releaseNote(step);
+        // always release a held key, even if PAGE was pressed meanwhile (stuck notes)
+        // releaseNote() uses the note stored at press time, not the current mapping
+        bool wasPressed = _keyStates[step].pressed;
+        releaseNote(step);
+        if (wasPressed || !key.pageModifier()) {
+            event.consume();
         }
-        // Consume step events only when not navigating to prevent interaction with underlying sequencer
-        event.consume();
         return;
     }
 }
@@ -567,7 +586,7 @@ void KeyboardPage::keyPress(KeyPressEvent &event) {
     }
 
     if (key.is(Key::Right)) {
-        if (_rootOffset < 11) {
+        if (_rootOffset < 6) {
             for (int i = 0; i < 16; ++i) {
                 if (_keyStates[i].pressed) {
                     releaseNote(i);
@@ -598,7 +617,15 @@ void KeyboardPage::encoder(EncoderEvent &event) {
     }
 }
 
+bool KeyboardPage::isNoteTrack() const {
+    return _project.selectedTrack().trackMode() == Track::TrackMode::Note;
+}
+
 void KeyboardPage::initSequence() {
+    if (!isNoteTrack()) {
+        showMessage("NOT A NOTE TRACK");
+        return;
+    }
     // Snapshot before initializing
     _model.undoManager().snapshot(
         _project.selectedTrackIndex(),
@@ -612,6 +639,10 @@ void KeyboardPage::initSequence() {
 }
 
 void KeyboardPage::duplicateSequence() {
+    if (!isNoteTrack()) {
+        showMessage("NOT A NOTE TRACK");
+        return;
+    }
     // Snapshot before duplicating
     _model.undoManager().snapshot(
         _project.selectedTrackIndex(),

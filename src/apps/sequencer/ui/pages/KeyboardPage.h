@@ -31,11 +31,12 @@ private:
     void drawKey(Canvas &canvas, int keyIndex, bool isBlack, bool pressed, bool active);
 
     // Sequence operations
+    bool isNoteTrack() const;
     void initSequence();
     void duplicateSequence();
     void arpeggiator();  // Placeholder for future arpeggiator
 
-    int _octave = 4;  // Middle octave (C4 = MIDI note 60)
+    int _octave = 5;  // base note = _octave * 12 -> 60 = C4 (0V)
     int _selectedTrackIndex = 0;
     KeyState _keyStates[16];
     uint32_t _lastPerformerPressTicks = 0;
