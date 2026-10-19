@@ -45,6 +45,9 @@ void NoteTrack::clear() {
     setRetriggerProbabilityBias(0);
     setLengthBias(0);
     setNoteProbabilityBias(0);
+    setPolyphony(0);
+    setCaptureTiming(false);
+    setTimingQuantize(50);
 
     for (auto &sequence : _sequences) {
         sequence.clear();

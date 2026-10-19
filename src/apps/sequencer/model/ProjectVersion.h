@@ -104,6 +104,10 @@ enum ProjectVersion {
     // added Project::globalTimingQuantize
     Version35 = 35,
 
+    // added Project::modulators (all 8 modulators incl. cvScale/bipolar are now saved),
+    // appended at the end of the project so older files still load
+    Version36 = 36,
+
     // automatically derive latest version
     Last,
     Latest = Last - 1,

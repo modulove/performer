@@ -292,7 +292,7 @@ static const TargetInfo targetInfos[int(Routing::Target::Last)] = {
     [int(Routing::Target::Mute)]                            = { 0,      1,      0,      1,      1       },
     [int(Routing::Target::Fill)]                            = { 0,      1,      0,      1,      1       },
     [int(Routing::Target::FillAmount)]                      = { 0,      100,    0,      100,    10      },
-    [int(Routing::Target::Pattern)]                         = { 0,      15,     0,      15,     1       },
+    [int(Routing::Target::Pattern)]                         = { 0,      CONFIG_PATTERN_COUNT - 1, 0, CONFIG_PATTERN_COUNT - 1, 1 },
     // Track targets
     [int(Routing::Target::SlideTime)]                       = { 0,      100,    0,      100,    10      },
     [int(Routing::Target::Octave)]                          = { -10,    10,     -1,     1,      1       },

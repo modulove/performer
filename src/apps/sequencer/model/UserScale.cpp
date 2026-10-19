@@ -1,6 +1,8 @@
 #include "UserScale.h"
 #include "ProjectVersion.h"
 
+#include <algorithm>
+
 UserScale::Array UserScale::userScales;
 
 UserScale::UserScale() :
@@ -42,8 +44,16 @@ bool UserScale::read(VersionedSerializedReader &reader) {
     reader.read(_mode);
     reader.read(_size);
 
-    for (int i = 0; i < _size; ++i) {
-        reader.read(_items[i]);
+    // files from firmware with larger scales: keep what fits, consume the rest
+    int fileSize = _size;
+    _size = std::min<int>(_size, CONFIG_USER_SCALE_SIZE);
+    for (int i = 0; i < fileSize; ++i) {
+        if (i < _size) {
+            reader.read(_items[i]);
+        } else {
+            auto dummy = _items[0];
+            reader.read(dummy);
+        }
     }
 
     bool success = reader.checkHash();

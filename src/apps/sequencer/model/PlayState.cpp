@@ -26,6 +26,9 @@ void PlayState::TrackState::read(VersionedSerializedReader &reader) {
     reader.read(muteValue);
     setMute(muteValue);
     reader.read(_pattern);
+    if (_pattern >= CONFIG_PATTERN_COUNT) {
+        _pattern = 0;
+    }
     reader.read(_fillAmount, ProjectVersion::Version12);
 }
 
@@ -121,6 +124,11 @@ void PlayState::selectTrackPattern(int track, int pattern, ExecuteType executeTy
     if (_snapshot.active) {
         return;
     }
+    // reject out-of-range requests (step keys 9-16, launchpad rows, routing) -- the
+    // sequence arrays only hold CONFIG_PATTERN_COUNT patterns + the snapshot slot
+    if (track < 0 || track >= CONFIG_TRACK_COUNT || pattern < 0 || pattern >= CONFIG_PATTERN_COUNT) {
+        return;
+    }
 
     selectTrackPatternUnsafe(track, pattern, executeType);
 
@@ -151,7 +159,10 @@ void PlayState::createSnapshot() {
         int trackPatternIndex = trackState(trackIndex).pattern();
         _snapshot.lastTrackPatternIndex[trackIndex] = trackPatternIndex;
         _project.track(trackIndex).copyPattern(trackPatternIndex, SnapshotPatternIndex);
-        selectTrackPattern(trackIndex, SnapshotPatternIndex);
+        selectTrackPatternUnsafe(trackIndex, SnapshotPatternIndex);
+        if (trackIndex == _project.selectedTrackIndex()) {
+            _project.setSelectedPatternIndex(SnapshotPatternIndex);
+        }
     }
 
     _snapshot.lastSelectedPatternIndex = _project.selectedPatternIndex();

@@ -2,6 +2,8 @@
 
 #include "ProjectVersion.h"
 
+#include <algorithm>
+
 // Song::Slot
 
 void Song::Slot::clear() {
@@ -133,11 +135,15 @@ void Song::write(VersionedSerializedWriter &writer) const {
 }
 
 void Song::read(VersionedSerializedReader &reader) {
-    if (reader.dataVersion() < ProjectVersion::Version18) {
-        readArray(reader, _slots, 16);
-    } else {
-        readArray(reader, _slots);
+    // old files may hold more slots than CONFIG_SONG_SLOT_COUNT: read what fits, skip the rest
+    size_t fileSlots = reader.dataVersion() < ProjectVersion::Version18 ? 16 : _slots.size();
+    size_t readSlots = std::min(fileSlots, _slots.size());
+    readArray(reader, _slots, readSlots);
+    for (size_t i = readSlots; i < fileSlots; ++i) {
+        Slot dummy;
+        dummy.read(reader);
     }
 
     reader.read(_slotCount);
+    _slotCount = std::min<int>(_slotCount, CONFIG_SONG_SLOT_COUNT);
 }

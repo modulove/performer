@@ -65,6 +65,10 @@ void Project::clear() {
         userScale.clear();
     }
 
+    for (auto &modulator : _modulators) {
+        modulator.clear();
+    }
+
     setSelectedTrackIndex(0);
     setSelectedPatternIndex(0);
 
@@ -140,6 +144,8 @@ void Project::write(VersionedSerializedWriter &writer) const {
     writer.write(_selectedTrackIndex);
     writer.write(_selectedPatternIndex);
 
+    writeArray(writer, _modulators);
+
     writer.writeHash();
 
     _autoLoaded = false;
@@ -193,6 +199,19 @@ bool Project::read(VersionedSerializedReader &reader) {
 
     reader.read(_selectedTrackIndex);
     reader.read(_selectedPatternIndex);
+
+    if (reader.dataVersion() >= ProjectVersion::Version36) {
+        readArray(reader, _modulators);
+    }
+
+    // never trust indices from a file: they index track engines / arrays directly
+    for (int i = 0; i < CONFIG_CHANNEL_COUNT; ++i) {
+        if (_cvOutputTracks[i] >= CONFIG_TRACK_COUNT) _cvOutputTracks[i] = i;
+        if (_gateOutputTracks[i] >= CONFIG_TRACK_COUNT) _gateOutputTracks[i] = i;
+        if (_cvOutputModulators[i] > CONFIG_MODULATOR_COUNT) _cvOutputModulators[i] = 0;
+    }
+    setSelectedTrackIndex(_selectedTrackIndex);
+    setSelectedPatternIndex(_selectedPatternIndex);
 
     bool success = reader.checkHash();
     if (success) {
