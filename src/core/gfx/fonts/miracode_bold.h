@@ -3,7 +3,7 @@
 
 #include "BitmapFont.h"
 
-static uint8_t miracode_bold_bitmap[] = {
+static const uint8_t miracode_bold_bitmap[] = {
   0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x00, 0x00, 0x18, 0x00, 0x00, 0x36,
   0x36, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x6C, 0xD8,
   0xB0, 0xF1, 0xC7, 0xC6, 0x1F, 0x1B, 0x36, 0x6C, 0x00, 0x00, 0x00, 0x18,
@@ -91,7 +91,7 @@ static uint8_t miracode_bold_bitmap[] = {
   0x00, 0x00
 };
 
-static BitmapFontGlyph miracode_bold_glyphs[] = {
+static const BitmapFontGlyph miracode_bold_glyphs[] = {
   {     0,   8,   0,   8,    0,   -7 },   // 0x20 ' '
   {     0,   8,  11,   8,    0,   -7 },   // 0x21 '!'
   {    11,   8,  11,   8,    0,   -7 },   // 0x22 '"'
@@ -189,7 +189,7 @@ static BitmapFontGlyph miracode_bold_glyphs[] = {
   {  1002,   8,   8,   8,    0,   -7 },   // 0x7E '~'
 };
 
-static BitmapFont miracode_bold = {
+static const BitmapFont miracode_bold = {
   1, miracode_bold_bitmap, miracode_bold_glyphs, 0x20, 0x7E, 14
 };
 

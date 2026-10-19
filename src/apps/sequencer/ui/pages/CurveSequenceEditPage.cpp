@@ -277,11 +277,17 @@ void CurveSequenceEditPage::updateLeds(Leds &leds) {
     const auto &sequence = _project.selectedCurveSequence();
     int currentStep = trackEngine.isActiveSequence(sequence) ? trackEngine.currentStep() : -1;
 
+    bool invertColors = (_project.selectedTrackIndex() >= 8);  // Invert for tracks 9-16
+
     for (int i = 0; i < 16; ++i) {
         int stepIndex = stepOffset() + i;
         bool red = (stepIndex == currentStep) || _stepSelection[stepIndex];
         bool green = (stepIndex != currentStep) && (sequence.step(stepIndex).gate() > 0 || _stepSelection[stepIndex]);
-        leds.set(MatrixMap::fromStep(i), red, green);
+        if (invertColors) {
+            leds.set(MatrixMap::fromStep(i), green, red);  // Swap red and green
+        } else {
+            leds.set(MatrixMap::fromStep(i), red, green);
+        }
     }
 
     LedPainter::drawSelectedSequenceSection(leds, _section);

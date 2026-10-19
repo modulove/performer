@@ -3,7 +3,7 @@
 
 #include "BitmapFont.h"
 
-static uint8_t miracode5pt7b_bitmap[] = {
+static const uint8_t miracode5pt7b_bitmap[] = {
   0x00, 0x9F, 0x2D, 0x4A, 0x7D, 0xA5, 0xBE, 0x52, 0xC4, 0x0F, 0x01, 0xE1,
   0x23, 0x40, 0x84, 0x20, 0x84, 0x20, 0x07, 0xC4, 0x31, 0xE2, 0x53, 0x36,
   0x03, 0xF4, 0x92, 0x99, 0x11, 0x49, 0x2A, 0xF5, 0x01, 0x84, 0x10, 0x42,
@@ -39,7 +39,7 @@ static uint8_t miracode5pt7b_bitmap[] = {
   0x24, 0x12, 0xE2, 0xE4, 0x00
 };
 
-static BitmapFontGlyph miracode5pt7b_glyphs[] = {
+static const BitmapFontGlyph miracode5pt7b_glyphs[] = {
   {     0,   1,   1,   7,    0,    0 },   // 0x20 ' '
   {     1,   1,   8,   7,    2,   -8 },   // 0x21 '!'
   {     2,   3,   2,   7,    1,   -8 },   // 0x22 '"'
@@ -137,7 +137,7 @@ static BitmapFontGlyph miracode5pt7b_glyphs[] = {
   {   386,   5,   4,   7,    0,   -6 }    // 0x7E '~'
 };
 
-static BitmapFont miracode5pt7b = {
+static const BitmapFont miracode5pt7b = {
   1, miracode5pt7b_bitmap, miracode5pt7b_glyphs, 0x20, 0x7E, 11
 };
 

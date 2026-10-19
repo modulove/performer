@@ -34,7 +34,6 @@ set(sources
     # model/CurveSequence.cpp  # DISABLED - removed for memory
     # model/CurveTrack.cpp  # DISABLED - removed for memory
     model/FileManager.cpp
-    # model/FlashPatternStorage.cpp  # DISABLED - causes runtime crashes
     # model/MidiCvTrack.cpp  # DISABLED - removed for memory
     model/MidiOutput.cpp
     model/CcLabels.cpp

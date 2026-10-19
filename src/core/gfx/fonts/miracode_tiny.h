@@ -3,7 +3,7 @@
 
 #include "BitmapFont.h"
 
-static uint8_t miracode_tiny_bitmap[] = {
+static const uint8_t miracode_tiny_bitmap[] = {
   0x04, 0x41, 0x10, 0x04, 0x40, 0x00, 0x8A, 0x02, 0x00, 0x00, 0x00, 0x00,
   0x8A, 0xF2, 0x29, 0x9F, 0xA2, 0x00, 0x84, 0x17, 0x38, 0xD0, 0x43, 0x00,
   0x20, 0x09, 0x04, 0x41, 0x20, 0x09, 0x00, 0x84, 0x42, 0x58, 0x4D, 0x62,
@@ -52,7 +52,7 @@ static uint8_t miracode_tiny_bitmap[] = {
   0x60, 0x04, 0x21, 0x00, 0x52, 0x95, 0x00, 0x00, 0x00
 };
 
-static BitmapFontGlyph miracode_tiny_glyphs[] = {
+static const BitmapFontGlyph miracode_tiny_glyphs[] = {
   {     0,   6,   0,   6,    0,   -4 },   // 0x20 ' '
   {     0,   6,   8,   6,    0,   -4 },   // 0x21 '!'
   {     6,   6,   8,   6,    0,   -4 },   // 0x22 '"'
@@ -150,7 +150,7 @@ static BitmapFontGlyph miracode_tiny_glyphs[] = {
   {   544,   6,   6,   6,    0,   -4 },   // 0x7E '~'
 };
 
-static BitmapFont miracode_tiny = {
+static const BitmapFont miracode_tiny = {
   1, miracode_tiny_bitmap, miracode_tiny_glyphs, 0x20, 0x7E, 11
 };
 
