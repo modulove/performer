@@ -345,6 +345,24 @@ void NoteTrackEngine::recordStep(uint32_t tick, uint32_t divisor) {
 
     auto writeStep = [this, divisor, &stepWritten] (int stepIndex, int note, int lengthTicks, int noteStartOffset = -1) {
         auto &step = _sequence->step(stepIndex);
+
+        // MICROTIMING CAPTURE
+        // Gate offset is 0-15 sixteenths of a step, late only (early notes snap to the grid).
+        // Blend in ticks first, then round, so small offsets survive the quantize blend.
+        bool applyOffset = _noteTrack.captureTiming() && noteStartOffset >= 0;
+        int gateOffset = 0;
+        if (applyOffset) {
+            int quantizeStrength = _noteTrack.timingQuantize();  // 0-100%, 100 = hard grid
+            int blendedTicks = (noteStartOffset * (100 - quantizeStrength)) / 100;
+            const int offsetSteps = int(NoteSequence::GateOffset::Max) + 1;  // 16
+            const int div = int(divisor);
+            gateOffset = clamp((blendedTicks * offsetSteps + div / 2) / div, 0, offsetSteps - 1);
+            // playback starts the gate gateOffset later and measures length from there,
+            // so shorten the length or the note-off lands after the next step's note-on
+            int offsetTicks = (gateOffset * div) / offsetSteps;
+            lengthTicks = std::max(1, lengthTicks - offsetTicks);
+        }
+
         int length = (lengthTicks * NoteSequence::Length::Range) / divisor;
 
         step.setGate(true);
@@ -359,18 +377,10 @@ void NoteTrackEngine::recordStep(uint32_t tick, uint32_t divisor) {
         step.setNoteVariationProbability(NoteSequence::NoteVariationProbability::Max);
         step.setCondition(Types::Condition::Off);
 
-        // MICROTIMING CAPTURE
-        if (_noteTrack.captureTiming() && noteStartOffset >= 0) {
-            // Calculate gate offset with quantize strength
-            // Gate offset is 0-15, representing sub-divisions of the current step
-            // For 16th notes: divisor = 48 ticks, so 64th note grid resolution
-            int rawOffset = (noteStartOffset * 16) / divisor;  // Scale to 0-15
-            int quantizeStrength = _noteTrack.timingQuantize();  // 0-100%
-            int quantizedOffset = (rawOffset * (100 - quantizeStrength)) / 100;
-            step.setGateOffset(clamp(quantizedOffset, 0, 15));
-        } else {
-            step.setGateOffset(0);  // Default: on the beat
+        if (_noteTrack.captureTiming()) {
+            step.setGateOffset(gateOffset);
         }
+        // capture off: leave any manually set gate offset alone (upstream behaviour)
 
         stepWritten = true;
     };
