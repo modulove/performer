@@ -4,6 +4,7 @@
 #include "Types.h"
 #include "Serialize.h"
 #include "ModelUtils.h"
+#include "ProjectVersion.h"
 
 #include "core/math/Math.h"
 #include "core/utils/StringBuilder.h"
@@ -150,6 +151,21 @@ public:
     void printRate(StringBuilder &str) const {
         int r = rate();
 
+        // In Free mode, display rate as absolute time (ms/sec) instead of beat divisions
+        if (_mode == Mode::Free) {
+            // Rate in Free mode: scaled to milliseconds (rate * 10)
+            int periodMs = r * 10;
+            if (periodMs < 1000) {
+                str("%dms", periodMs);
+            } else if (periodMs < 10000) {
+                str("%.1fs", periodMs / 1000.0f);
+            } else {
+                str("%ds", periodMs / 1000);
+            }
+            return;
+        }
+
+        // Sync/Retrigger modes: display as beat divisions
         // Check for specific triplet and dotted divisions
         if (r == 8) str("1/64T");
         else if (r == 16) str("1/32T");
@@ -389,6 +405,36 @@ public:
         str("%d", amplitude());
     }
 
+    // cvScale (±1..±5 volts for CV routing)
+
+    int cvScale() const { return _cvScale; }
+    void setCvScale(int scale) {
+        _cvScale = clamp(scale, 1, 5);
+    }
+
+    void editCvScale(int value, bool shift) {
+        setCvScale(cvScale() + value);
+    }
+
+    void printCvScale(StringBuilder &str) const {
+        str("±%dV", cvScale());
+    }
+
+    // bipolar (for ADSR: false=unipolar 0-127, true=bipolar -64 to +63)
+
+    bool bipolar() const { return _bipolar; }
+    void setBipolar(bool bipolar) {
+        _bipolar = bipolar;
+    }
+
+    void editBipolar(int value, bool shift) {
+        setBipolar(!_bipolar);
+    }
+
+    void printBipolar(StringBuilder &str) const {
+        str(_bipolar ? "Bipolar" : "Unipolar");
+    }
+
     //----------------------------------------
     // Methods
     //----------------------------------------
@@ -402,12 +448,14 @@ public:
         setSmooth(100);  // 100ms default
         setGateTrack(0);
         setRandomMode(RandomMode::Clocked);
-        setMode(Mode::Free);
+        setMode(Mode::Sync);  // Default to Sync mode (continuous, no retriggering)
         setAttack(100);   // 100ms default
         setDecay(100);    // 100ms default
         setSustain(100);  // ~78% level default
         setRelease(200);  // 200ms default
         setAmplitude(127);  // Full amplitude default
+        setCvScale(5);   // ±5V default
+        setBipolar(false);  // Unipolar default
     }
 
     void write(VersionedSerializedWriter &writer) const {
@@ -425,9 +473,15 @@ public:
         writer.write(_sustain);
         writer.write(_release);
         writer.write(_amplitude);
+        writer.write(uint8_t(_cvScale));
+        writer.write(_bipolar);
     }
 
     void read(VersionedSerializedReader &reader) {
+        // Defaults for backward compatibility
+        _amplitude = 127;
+        _cvScale = 5;
+        _bipolar = false;
         reader.read(_shape);
         reader.read(_rate);
         reader.read(_depth);
@@ -441,7 +495,12 @@ public:
         reader.read(_decay);
         reader.read(_sustain);
         reader.read(_release);
-        reader.read(_amplitude, 127);  // Default to full amplitude for old projects
+        reader.read(_amplitude, ProjectVersion::Version32);
+        reader.readAs<uint8_t>(_cvScale, ProjectVersion::Version33);
+        if (_cvScale < 1 || _cvScale > 5) {
+            _cvScale = 5;
+        }
+        reader.read(_bipolar, ProjectVersion::Version34);
     }
 
 private:
@@ -459,4 +518,6 @@ private:
     uint8_t _sustain = 100;       // ADSR sustain level (0-127)
     uint16_t _release = 200;      // ADSR release time (0-2000ms)
     uint8_t _amplitude = 127;     // ADSR amplitude (0-127)
+    uint8_t _cvScale = 5;         // CV scaling (±1..±5 V)
+    bool _bipolar = false;        // ADSR bipolar mode (false=0-127, true=-64 to +63)
 };

@@ -58,8 +58,9 @@ private:
         // This gives us a parabolic approximation
         int32_t result = (4 * x * (32768 - abs_x)) / 32768;
 
-        // Scale to -127 to +127 range and negate to fix inversion
-        return -(int)(result * 127 / 32768);
+        // Scale to -127 to +127 range with rounding and negate to fix inversion
+        // Add half of divisor for rounding: (result * 127 + 16384) / 32768
+        return -(int)((result * 127 + 16384) / 32768);
     }
 
     /**
@@ -68,11 +69,11 @@ private:
     static int generateTriangle(uint16_t phase) {
         // First half: rise from -127 to +127
         if (phase < 32768) {
-            return -127 + ((phase * 254) / 32768);
+            return -127 + ((phase * 255) / 32767);
         }
         // Second half: fall from +127 to -127
         else {
-            return 127 - (((phase - 32768) * 254) / 32768);
+            return 127 - (((phase - 32768) * 255) / 32767);
         }
     }
 
@@ -80,14 +81,14 @@ private:
      * Generate sawtooth wave (upward)
      */
     static int generateSawUp(uint16_t phase) {
-        return ((int)phase * 254 / 65536) - 127;
+        return ((int)phase * 255 / 65535) - 127;
     }
 
     /**
      * Generate sawtooth wave (downward)
      */
     static int generateSawDown(uint16_t phase) {
-        return 127 - ((int)phase * 254 / 65536);
+        return 127 - ((int)phase * 255 / 65535);
     }
 
     /**

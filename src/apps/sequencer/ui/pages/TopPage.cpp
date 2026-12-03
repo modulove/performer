@@ -141,8 +141,12 @@ void TopPage::keyPress(KeyPressEvent &event) {
             uint32_t doubleTapWindow = os::time::ms(400);  // 400ms window
 
             if ((now - _lastPerformerPressTime) < doubleTapWindow) {
-                // Double tap detected - open keyboard page
-                pages.keyboard.show();
+                // Double tap detected - toggle keyboard page
+                if (pages.keyboard.isTop()) {
+                    pages.keyboard.close();
+                } else {
+                    pages.keyboard.show();
+                }
                 _lastPerformerPressTime = 0;  // Reset to avoid triple-tap
             } else {
                 // Single tap - open performer page

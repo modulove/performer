@@ -3,7 +3,7 @@
 #include "../../../../core/gfx/Canvas.h"
 
 /**
- * POW|FORMER Procedural Icon Library
+ * PEW|FORMER Procedural Icon Library
  *
  * Memory-efficient icons drawn algorithmically instead of using bitmaps.
  * Each icon is 8x8, 12x12, or 16x16 pixels and uses ~20-100 bytes of code

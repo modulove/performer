@@ -156,6 +156,12 @@ void Engine::update() {
         // tick modulators (Sync/Retrigger/Clocked modes)
         for (int modulatorIndex = 0; modulatorIndex < CONFIG_MODULATOR_COUNT; ++modulatorIndex) {
             const auto &modulator = _project.modulator(modulatorIndex);
+            // Skip Free mode modulators - they are handled separately in tickFree loop
+            if (modulator.mode() == Modulator::Mode::Free &&
+                modulator.shape() != Modulator::Shape::ADSR &&
+                modulator.randomMode() != Modulator::RandomMode::Triggered) {
+                continue;
+            }
             // Get gate from specified track
             int gateTrack = modulator.gateTrack();
             bool gate = _trackEngines[gateTrack]->gateOutput(0);

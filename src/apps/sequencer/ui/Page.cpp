@@ -2,6 +2,10 @@
 
 #include "PageManager.h"
 
+// Define static constexpr members for linkage
+constexpr int Page::Width;
+constexpr int Page::Height;
+
 Page::Page(PageManager &manager) :
     _manager(manager)
 {

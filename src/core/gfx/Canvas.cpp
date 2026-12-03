@@ -18,22 +18,62 @@ static const BitmapFont &bitmapFont(Font font) {
     }
 }
 
-static const int bitmapFontHeight(Font font) {
+static int fontIndex(Font font) {
     switch (font) {
-    case Font::Tiny: return 11;
-    case Font::Small: return 14;
-    case Font::Miracode: return 11;
-    default: return 11;
+    case Font::Tiny: return 0;
+    case Font::Small: return 1;
+    case Font::Miracode: return 2;
+    default: return 0;
     }
 }
 
-static const int bitmapFontOffset(Font font) {
-    switch (font) {
-    case Font::Tiny: return 9;
-    case Font::Small: return 12;
-    case Font::Miracode: return 9;
-    default: return 9;
+struct MetricsCacheEntry {
+    bool computed = false;
+    Canvas::Metrics metrics = {0, 0, 0};
+};
+
+static MetricsCacheEntry fontMetricsCache[3];
+
+static const Canvas::Metrics &cachedFontMetrics(Font font) {
+    int index = fontIndex(font);
+    auto &entry = fontMetricsCache[index];
+    if (!entry.computed) {
+        const auto &fontData = bitmapFont(font);
+        int ascent = 0;
+        int descent = 0;
+
+        for (int i = 0; i <= fontData.last - fontData.first; ++i) {
+            const auto &glyph = fontData.glyphs[i];
+            if (glyph.width == 0 && glyph.height == 0) {
+                continue;
+            }
+
+            int glyphTop = -static_cast<int>(glyph.yOffset);
+            int glyphBottom = static_cast<int>(glyph.yOffset) + static_cast<int>(glyph.height);
+
+            if (glyphTop > ascent) {
+                ascent = glyphTop;
+            }
+            if (glyphBottom > descent) {
+                descent = std::max(glyphBottom, 0);
+            }
+        }
+
+        int lineHeight = static_cast<int>(fontData.yAdvance);
+        if (lineHeight <= 0) {
+            lineHeight = ascent + descent;
+        } else {
+            lineHeight = std::max(lineHeight, ascent + descent);
+        }
+
+        entry.metrics = { ascent, descent, lineHeight };
+        entry.computed = true;
     }
+    return entry.metrics;
+}
+
+Canvas::Metrics Canvas::fontMetrics(Font font) {
+    return cachedFontMetrics(font);
 }
 
 
@@ -133,21 +173,28 @@ void Canvas::drawText(int x, int y, const char *str) {
     }
 }
 
+void Canvas::drawTextTopLeft(int x, int y, const char *str) {
+    const auto metrics = fontMetrics();
+    drawText(x, y + metrics.ascent, str);
+}
+
 void Canvas::drawTextCentered(int x, int y, int w, int h, const char *str) {
     drawTextAligned(x, y, w, h, HorizontalAlign::Center, VerticalAlign::Center, str);
 }
 
 void Canvas::drawTextAligned(int x, int y, int w, int h, HorizontalAlign horizontalAlign, VerticalAlign verticalAlign, const char *str) {
-    // drawRect(x, y, w, h);
+    int width = textWidth(str);
+    int height = textHeight(str);
+    const auto metrics = fontMetrics();
 
     switch (horizontalAlign) {
     case HorizontalAlign::Left:
         break;
     case HorizontalAlign::Right:
-        x += w - textWidth(str);
+        x += w - width;
         break;
     case HorizontalAlign::Center:
-        x += (w - textWidth(str) + 1) / 2;
+        x += (w - width + 1) / 2;
         break;
     }
 
@@ -155,13 +202,13 @@ void Canvas::drawTextAligned(int x, int y, int w, int h, HorizontalAlign horizon
     case VerticalAlign::Top:
         break;
     case VerticalAlign::Bottom:
-        y += h - textHeight(str);
+        y += h - height;
         break;
     case VerticalAlign::Center:
-        y += (h - textHeight(str) + 1) / 2;
+        y += (h - height + 1) / 2;
         break;
     }
-    y += bitmapFontOffset(_font);
+    y += metrics.ascent;
 
     drawText(x, y, str);
 }
@@ -214,15 +261,20 @@ int Canvas::textWidth(const char *str) {
 
 int Canvas::textHeight(const char *str) {
     const auto &font = bitmapFont(_font);
-    int height = bitmapFontHeight(_font);
+    const auto metrics = fontMetrics();
+    int lines = 1;
 
     while (*str != '\0') {
         auto c = *str++;
         if (c == '\n') {
-            height += font.yAdvance;
+            ++lines;
         }
+    }
+
+    int height = metrics.ascent + metrics.descent;
+    if (lines > 1) {
+        height += (lines - 1) * static_cast<int>(font.yAdvance);
     }
 
     return height;
 }
-

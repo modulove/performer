@@ -43,6 +43,12 @@ enum class VerticalAlign {
 
 class Canvas {
 public:
+    struct Metrics {
+        int ascent;
+        int descent;
+        int lineHeight;
+    };
+
     Canvas(FrameBuffer8bit &frameBuffer, float &brightness) :
         _frameBuffer(frameBuffer),
         _right(frameBuffer.width() - 1),
@@ -61,6 +67,9 @@ public:
     Font font() const { return _font; }
     void setFont(Font font) { _font = font; }
 
+    static Metrics fontMetrics(Font font);
+    Metrics fontMetrics() const { return fontMetrics(_font); }
+
     void fill();
     void screensaver();
 
@@ -78,6 +87,7 @@ public:
     void drawBitmap4bit(int x, int y, int w, int h, const uint8_t *bitmap);
 
     void drawText(int x, int y, const char *str);
+    void drawTextTopLeft(int x, int y, const char *str);
     void drawTextCentered(int x, int y, int w, int h, const char *str);
     void drawTextAligned(int x, int y, int w, int h, HorizontalAlign horizontalAlign, VerticalAlign verticalAlign, const char *str);
     void drawTextMultiline(int x, int y, int w, const char *str);

@@ -146,18 +146,25 @@ StartupPage::StartupPage(PageManager &manager, PageContext &context) :
 }
 
 void StartupPage::draw(Canvas &canvas) {
-    if (_state == State::Initial) {
+    // Add delay before accessing SD card to ensure hardware is ready
+    // This prevents crashes on startup due to SD card not being initialized
+    if (_state == State::Initial && relTime() > 0.3f) {
         _state = State::Loading;
         _engine.suspend();
         FileManager::task([this] () {
-            return FileManager::readLastProject(_model.project());
+            fs::Error result = FileManager::readLastProject(_model.project());
+            // If project loading fails, clear to defaults to prevent crashes
+            if (result != fs::OK) {
+                _model.project().clear();
+            }
+            return result;
         }, [this] (fs::Error result) {
             _engine.resume();
             _state = State::Ready;
         });
     }
 
-    if (relTime() > 1.5f && _state == State::Ready) {
+    if (relTime() > 2.0f && _state == State::Ready) {
         close();
     }
 
@@ -234,23 +241,23 @@ void StartupPage::draw(Canvas &canvas) {
         int startX = (Width - totalWidth) / 2;
 
         // WESTLICHT
-        canvas.drawText(startX, 45, part1);  // Below logo
+        canvas.drawText(startX, 48, part1);  // Below logo, moved down 3px
         startX += part1Width + spacing;
 
         // Heart 1 (y-4 to align with text baseline)
-        drawHeart(canvas, startX, 41, creditColor);
+        drawHeart(canvas, startX, 44, creditColor);
         startX += heartWidth + spacing;
 
         // MODULOVE
-        canvas.drawText(startX, 45, part2);
+        canvas.drawText(startX, 48, part2);
         startX += part2Width + spacing;
 
         // Heart 2 (y-4 to align with text baseline)
-        drawHeart(canvas, startX, 41, creditColor);
+        drawHeart(canvas, startX, 44, creditColor);
         startX += heartWidth + spacing;
 
         // PHAZERVILLE
-        canvas.drawText(startX, 45, part3);
+        canvas.drawText(startX, 48, part3);
     }
 
     // Loading progress bar at very bottom (no glitches)
