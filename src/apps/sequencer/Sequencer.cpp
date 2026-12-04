@@ -134,6 +134,25 @@ static CCMRAM_BSS os::PeriodicTask<CONFIG_PROFILER_TASK_STACK_SIZE> profilerTask
 });
 #endif // CONFIG_ENABLE_PROFILER || CONFIG_ENABLE_TASK_PROFILER
 
+// Heap for newlib malloc / operator new: from `end` (after .ccmram_bss) up to the end
+// of CCMRAM. libnosys' _sbrk has no limit and would run off the end of CCMRAM into
+// unmapped memory (HardFault far from the cause). Allocation happens almost only
+// at startup (UserSettings, task std::functions); running out is a bug -> assert.
+extern "C" {
+extern char end;
+extern char _heap_limit;
+static char *heapEnd = &end;
+uint32_t heapUsed() { return uint32_t(heapEnd - &end); }
+uint32_t heapFree() { return uint32_t(&_heap_limit - heapEnd); }
+void *_sbrk(ptrdiff_t incr) {
+    char *prev = heapEnd;
+    ASSERT(incr <= 0 || heapEnd + incr <= &_heap_limit,
+        "heap exhausted (used %lu, req %ld)", (unsigned long)heapUsed(), (long)incr);
+    heapEnd += incr;
+    return prev;
+}
+} // extern "C"
+
 static void assert_handler(const char *filename, int line, const char *msg) {
     ui.showAssert(filename, line, msg);
     // keep watchdog satisfied but reset on encoder down
@@ -180,6 +199,8 @@ int main(void) {
 
     engine.init();
     ui.init();
+
+    DBG("heap: %lu bytes used, %lu bytes free", (unsigned long)heapUsed(), (unsigned long)heapFree());
 
     System::resetWatchdog();
 

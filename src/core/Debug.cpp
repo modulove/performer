@@ -38,7 +38,10 @@ void dbg_assert(bool cond, const char *filename, int line, const char *fmt, ...)
         va_end(va);
         if (assert_handler) {
             char msg[128];
+            // va was consumed (and ended) above; it must be restarted before reuse
+            va_start(va, fmt);
             stbsp_vsnprintf(msg, sizeof(msg), fmt, va);
+            va_end(va);
             assert_handler(filename, line, msg);
         }
         __builtin_trap();

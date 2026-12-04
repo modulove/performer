@@ -105,3 +105,6 @@ SECTIONS
 }
 
 PROVIDE(_stack = ORIGIN(RAM) + LENGTH(RAM));
+
+/* the heap (newlib malloc via _sbrk) lives in CCMRAM after .ccmram_bss, see Sequencer.cpp */
+PROVIDE(_heap_limit = ORIGIN(CCMRAM) + LENGTH(CCMRAM));
