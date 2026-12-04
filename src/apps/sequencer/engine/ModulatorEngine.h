@@ -57,9 +57,8 @@ public:
             if (periodSec <= 0.0f) periodSec = 0.1f;
 
             // Track phase for determining when to generate new random value
-            uint32_t phaseIncrement = static_cast<uint32_t>(65536.0f * dt / periodSec);
-            _phaseAccumulator[index] += phaseIncrement;
-            uint16_t phase = _phaseAccumulator[index] & 0xFFFF;
+            _phaseAccumulator[index] += freePhaseIncrement(dt, periodSec);
+            uint16_t phase = _phaseAccumulator[index] >> 16;
 
             // Generate new random target value when phase wraps around
             if (phase < _lastPhase[index]) {
@@ -130,11 +129,10 @@ public:
         float periodSec = rateMs / 1000.0f;
         if (periodSec <= 0.0f) periodSec = 0.1f;  // Minimum period
 
-        uint32_t phaseIncrement = static_cast<uint32_t>(65536.0f * dt / periodSec);
-        _phaseAccumulator[index] += phaseIncrement;
+        _phaseAccumulator[index] += freePhaseIncrement(dt, periodSec);
 
         // Add phase offset
-        uint32_t phase = _phaseAccumulator[index] + ((uint32_t)modulator.phase() * 65536 / 360);
+        uint32_t phase = (_phaseAccumulator[index] >> 16) + ((uint32_t)modulator.phase() * 65536 / 360);
 
         // Generate waveform value (not Random - we handled that above)
         int value = WaveformGenerator::generate(modulator.shape(), phase & 0xFFFF);
@@ -357,16 +355,16 @@ public:
         // tick is called at CONFIG_PPQN (192) per quarter note
         // rate is the period in ticks (e.g., 384 ticks = 1 bar at PPQN=96)
         // But CONFIG_PPQN is 192, so we need to double the rate value
-        uint32_t rate = modulator.rate() * 2;  // Convert from PPQN=96 to PPQN=192
+        uint32_t rate = std::max(modulator.rate(), 1) * 2;  // Convert from PPQN=96 to PPQN=192
 
-        // Increment phase based on rate (in ticks)
-        // phase is 0-65535 representing one complete cycle
-        // phaseIncrement per tick = 65536 / rate
-        uint32_t phaseIncrement = 65536 / rate;
+        // Increment phase based on rate (in ticks). The accumulator is full-scale 32-bit
+        // (2^32 = one cycle) so slow rates don't lose the fractional increment
+        // (65536 / rate truncated, e.g. a 16-bar LFO ran 6.7% slow).
+        uint32_t phaseIncrement = uint32_t(0x100000000ull / rate);
         _phaseAccumulator[index] += phaseIncrement;
 
         // Add phase offset
-        uint32_t phase = _phaseAccumulator[index] + ((uint32_t)modulator.phase() * 65536 / 360);
+        uint32_t phase = (_phaseAccumulator[index] >> 16) + ((uint32_t)modulator.phase() * 65536 / 360);
 
         // Generate waveform value (-127 to +127, but may sometimes be +128 due to rounding)
         int value = generateWaveform(modulator.shape(), phase & 0xFFFF, index, modulator);
@@ -409,7 +407,7 @@ public:
         if (index < 0 || index >= CONFIG_MODULATOR_COUNT) {
             return 0;
         }
-        return _phaseAccumulator[index] & 0xFFFF;
+        return _phaseAccumulator[index] >> 16;
     }
 
     // Get ADSR state for visualization
@@ -438,6 +436,16 @@ public:
         }
         int pos = (_randomHistoryPos[index] + RandomHistorySize - offset) % RandomHistorySize;
         return _randomHistory[index][pos];
+    }
+
+    // Phase increment for one free-running step on a full-scale 32-bit accumulator
+    // (2^32 = one cycle). Keeps the fractional part that a 16-bit increment
+    // truncated (slow free LFOs ran up to ~8% slow).
+    static uint32_t freePhaseIncrement(float dt, float periodSec) {
+        float cycles = dt / periodSec;
+        cycles -= std::floor(cycles);
+        cycles = std::min(cycles, 0.99999994f);  // keep the product below 2^32
+        return uint32_t(cycles * 4294967296.0f);
     }
 
 private:
