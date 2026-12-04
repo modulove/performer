@@ -122,9 +122,15 @@ void Engine::update() {
     // update cv inputs
     _cvInput.update();
 
-    // send CV inputs to MIDI CC
-    for (int cvInIndex = 0; cvInIndex < CONFIG_CV_INPUT_CHANNELS; ++cvInIndex) {
-        _midiOutputEngine.sendCvIn(cvInIndex, _cvInput.channel(cvInIndex));
+    // send CV inputs to MIDI CC (rate-limited to ~50Hz to avoid flooding MIDI TX buffer)
+    {
+        uint32_t nowTicks = os::ticks();
+        if (nowTicks >= _lastCvInSendTicks + os::time::ms(20)) {
+            _lastCvInSendTicks = nowTicks;
+            for (int cvInIndex = 0; cvInIndex < CONFIG_CV_INPUT_CHANNELS; ++cvInIndex) {
+                _midiOutputEngine.sendCvIn(cvInIndex, _cvInput.channel(cvInIndex));
+            }
+        }
     }
 
     // receive midi events
@@ -179,6 +185,13 @@ void Engine::update() {
     // Free mode should run independently of transport state
     // BUT: Don't run modulators while engine is suspended (during boot/initialization)
     if (!_suspended) {
+        // Rate-limit free-mode MIDI sends to ~50Hz (same as update() CC rate)
+        bool sendFreeModMidi = false;
+        uint32_t nowTicks = os::ticks();
+        if (nowTicks >= _lastFreeModSendTicks + os::time::ms(20)) {
+            sendFreeModMidi = true;
+            _lastFreeModSendTicks = nowTicks;
+        }
         for (int modulatorIndex = 0; modulatorIndex < CONFIG_MODULATOR_COUNT; ++modulatorIndex) {
             const auto &modulator = _project.modulator(modulatorIndex);
             // Only tick Free mode modulators here (non-Free modes are handled in clock tick loop)
@@ -187,7 +200,9 @@ void Engine::update() {
                 modulator.randomMode() != Modulator::RandomMode::Triggered) {
                 // Free mode doesn't use gate input
                 _modulatorEngine.tickFree(modulator, modulatorIndex, dt);
-                _midiOutputEngine.sendModulator(modulatorIndex, _modulatorEngine.currentValue(modulatorIndex));
+                if (sendFreeModMidi) {
+                    _midiOutputEngine.sendModulator(modulatorIndex, _modulatorEngine.currentValue(modulatorIndex));
+                }
             }
         }
     }

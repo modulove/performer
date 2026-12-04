@@ -238,6 +238,8 @@ private:
     uint32_t _tick = 0;
 
     uint32_t _lastSystemTicks = 0;
+    uint32_t _lastFreeModSendTicks = 0;
+    uint32_t _lastCvInSendTicks = 0;
 
     // midi monitoring
     struct {
