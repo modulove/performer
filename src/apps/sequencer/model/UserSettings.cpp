@@ -1,11 +1,11 @@
 #include "UserSettings.h"
 
 void UserSettings::set(int key, int value) {
-    _settings[key]->setValue(value);
+    if (auto *s = get(key)) s->setValue(value);
 }
 
 void UserSettings::shift(int key, int shift) {
-    _settings[key]->shiftValue(shift);
+    if (auto *s = get(key)) s->shiftValue(shift);
 }
 
 BaseSetting *UserSettings::_get(const std::string& key) {
@@ -18,11 +18,8 @@ BaseSetting *UserSettings::_get(const std::string& key) {
 }
 
 BaseSetting *UserSettings::get(int key) {
+    if (key < 0 || key >= int(_settings.size())) return nullptr;
     return _settings[key];
-}
-
-std::vector<BaseSetting *> UserSettings::all() {
-    return _settings;
 }
 
 void UserSettings::clear() {
@@ -38,7 +35,8 @@ void UserSettings::write(VersionedSerializedWriter &writer) const {
 }
 
 void UserSettings::read(VersionedSerializedReader &reader) {
-    for (auto &setting : _settings) {
-        setting->read(reader);
+    int count = reader.dataVersion() >= 2 ? int(_settings.size()) : LegacyCount;
+    for (int i = 0; i < count && i < int(_settings.size()); ++i) {
+        _settings[i]->read(reader);
     }
 }

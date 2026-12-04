@@ -6,7 +6,9 @@
 
 class Settings {
 public:
-    static constexpr uint32_t Version = 1;
+    // 1: calibration + 4 user settings (<= v0.1.0)
+    // 2: + CV input range/mode user settings
+    static constexpr uint32_t Version = 2;
 
     static const char *Filename;
 

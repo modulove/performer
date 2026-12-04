@@ -78,6 +78,10 @@ public:
 
     void read(VersionedSerializedReader &reader) override {
         reader.read(getValue());
+        // only accept values from the table (the UI indexes the menu by value)
+        if (indexOf(_value) < 0) {
+            reset();
+        }
     };
 
     void write(VersionedSerializedWriter &writer) override {
@@ -85,9 +89,18 @@ public:
     };
 
 private:
+    __attribute__((noinline)) int indexOf(const T &value) const {
+        for (size_t i = 0; i < _menuItemValues.size(); ++i) {
+            if (_menuItemValues[i] == value) return int(i);
+        }
+        return -1;
+    }
+
     int getCurrentIndex() {
-        auto it = std::find(_menuItemValues.begin(), _menuItemValues.end(), _value);
-        return std::distance(_menuItemValues.begin(), it);
+        // never index past the menu tables
+        int index = indexOf(_value);
+        if (index < 0) index = indexOf(_defaultValue);
+        return index < 0 ? 0 : index;
     }
 
     T _value;
@@ -188,11 +201,15 @@ public:
     BaseSetting *get(int key);
     template<typename S>
     S *get(std::string key) { return dynamic_cast<S *>(_get(key)); }
-    std::vector<BaseSetting *> all();
+    const std::vector<BaseSetting *> &all() const { return _settings; }
 
     void clear();
     void write(VersionedSerializedWriter &writer) const;
     void read(VersionedSerializedReader &reader);
+
+    // Settings::Version 1 (<= v0.1.0) stored only the first LegacyCount settings.
+    // Settings appended later must only be read from version 2 data onwards.
+    static constexpr int LegacyCount = 4;
 
 private:
     std::vector<BaseSetting *> _settings;
