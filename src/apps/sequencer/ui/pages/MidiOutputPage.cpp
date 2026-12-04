@@ -1,5 +1,7 @@
 #include "MidiOutputPage.h"
 
+#include "Pages.h"
+
 #include "ui/painters/WindowPainter.h"
 #include "ui/LedPainter.h"
 
@@ -16,6 +18,9 @@ void MidiOutputPage::reset() {
 }
 
 void MidiOutputPage::enter() {
+    if (!_model.ccLabels().isLoaded()) {
+        _model.ccLabels().load();
+    }
 }
 
 void MidiOutputPage::exit() {
@@ -23,7 +28,14 @@ void MidiOutputPage::exit() {
 
 void MidiOutputPage::draw(Canvas &canvas) {
     WindowPainter::clear(canvas);
-    WindowPainter::drawHeader(canvas, _model, _engine, FixedStringBuilder<32>("OUT %d  MIDI OUTPUT", _selectedOutput + 1));
+    const char *mapTitle = _model.ccLabels().currentTitle();
+    FixedStringBuilder<32> headerStr;
+    if (mapTitle) {
+        headerStr("OUT %d  %s", _selectedOutput + 1, mapTitle);
+    } else {
+        headerStr("OUT %d  MIDI OUTPUT", _selectedOutput + 1);
+    }
+    WindowPainter::drawHeader(canvas, _model, _engine, headerStr);
 
     auto &output = _project.midiOutput().output(_selectedOutput);
 
@@ -67,7 +79,13 @@ void MidiOutputPage::draw(Canvas &canvas) {
         if (output.isNoteEvent()) {
             output.printGateSource(valueStr);
         } else if (output.isControlChangeEvent()) {
-            output.printControlNumber(valueStr);
+            int cc = output.controlNumber();
+            const char *lbl = _model.ccLabels().label(cc);
+            if (lbl) {
+                valueStr("%s", lbl);
+            } else {
+                output.printControlNumber(valueStr);
+            }
         }
         break;
     case Function::Param2:
@@ -97,8 +115,35 @@ void MidiOutputPage::updateLeds(Leds &leds) {
     }
 }
 
+static const ContextMenuModel::Item ccMapContextItems[] = {
+    { "SEL MAP" },
+    { "CLR MAP" },
+};
+
 void MidiOutputPage::keyPress(KeyPressEvent &event) {
     const auto &key = event.key();
+
+    if (key.isContextMenu()) {
+        showContextMenu(ContextMenu(
+            ccMapContextItems, 2,
+            [&] (int index) {
+                if (index == 0) {
+                    _manager.pages().ccMapSelect.show([this] (bool ok, int mapIndex) {
+                        if (ok) {
+                            bool loaded = _model.ccLabels().loadMap(mapIndex);
+                            showMessage(loaded ? "CC MAP LOADED" : "LOAD FAILED");
+                        }
+                    });
+                } else if (index == 1) {
+                    _model.ccLabels().clear();
+                    showMessage("CC MAP CLEARED");
+                }
+            },
+            [&] (int) { return true; }
+        ));
+        event.consume();
+        return;
+    }
 
     // Shift+Page removed - use ModulatorPage routing overlay instead
 
@@ -132,7 +177,13 @@ void MidiOutputPage::encoder(EncoderEvent &event) {
         if (output.isNoteEvent()) {
             output.editGateSource(event.value(), event.pressed());
         } else if (output.isControlChangeEvent()) {
-            output.editControlNumber(event.value(), event.pressed());
+            auto &labels = _model.ccLabels();
+            if (labels.isLoaded()) {
+                int dir = event.value() > 0 ? 1 : -1;
+                output.setControlNumber(labels.nextLabeledCC(output.controlNumber(), dir));
+            } else {
+                output.editControlNumber(event.value(), event.pressed());
+            }
         }
         break;
     case Function::Param2:

@@ -143,6 +143,28 @@ public:
     ) {}
 };
 
+class CvInputRangeSetting : public Setting<float> {
+public:
+    CvInputRangeSetting(const std::string &key, const std::string &label) : Setting(
+            key,
+            label,
+            {"2.5V", "5V", "10V"},
+            {2.5f, 5.0f, 10.0f},
+            5.0f
+    ) {}
+};
+
+class CvInputModeSetting : public Setting<int> {
+public:
+    CvInputModeSetting(const std::string &key, const std::string &label) : Setting(
+            key,
+            label,
+            {"Bipolar", "Unipolar"},
+            {0, 1},
+            0
+    ) {}
+};
+
 class UserSettings {
 public:
     UserSettings() {
@@ -150,6 +172,11 @@ public:
         addSetting(new ScreensaverSetting());
         addSetting(new WakeModeSetting());
         addSetting(new DimSequenceSetting());
+        for (int i = 1; i <= 4; ++i) {
+            std::string n = std::string(1, '0' + i);
+            addSetting(new CvInputRangeSetting("cvinrange" + n, "CV In " + n + " Range"));
+            addSetting(new CvInputModeSetting("cvinmode" + n,   "CV In " + n + " Mode"));
+        }
     }
 
     //----------------------------------------

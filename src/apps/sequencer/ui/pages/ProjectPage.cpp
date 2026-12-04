@@ -80,6 +80,20 @@ void ProjectPage::keyPress(KeyPressEvent &event) {
         return;
     }
 
+    // GlobalTimingQuantize row - shift+encoder press applies to all tracks
+    if (key.is(Key::Encoder) && key.shiftModifier() && selectedRow() == 15) {  // Row 15 is GlobalTimingQuantize
+        _project.applyGlobalTimingToAllTracks();
+        showMessage("TIMING APPLIED");
+        return;
+    }
+
+    // GlobalCaptureTiming row - shift+encoder press applies to all tracks
+    if (key.is(Key::Encoder) && key.shiftModifier() && selectedRow() == 16) {  // Row 16 is GlobalCaptureTiming
+        _project.applyGlobalCaptureTimingToAllTracks();
+        showMessage("CAPTURE TIMING APPLIED");
+        return;
+    }
+
     ListPage::keyPress(event);
 }
 

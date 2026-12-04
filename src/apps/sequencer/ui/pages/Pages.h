@@ -10,7 +10,9 @@
 #include "CurveSequenceEditPage.h"
 #include "CurveSequencePage.h"
 #endif
+#include "CcMapSelectPage.h"
 #include "FileSelectPage.h"
+#include "MatrixRouterPage.h"
 #include "GeneratorPage.h"
 #include "GeneratorSelectPage.h"
 #include "KeyboardPage.h"
@@ -63,6 +65,7 @@ struct Pages {
     PerformerPage performer;
     SongPage song;
     RoutingPage routing;
+    MatrixRouterPage matrixRouter;
     MidiOutputPage midiOutput;
     UserScalePage userScale;
     ModulatorPage modulator;
@@ -73,6 +76,7 @@ struct Pages {
     ClockSetupPage clockSetup;
     MonitorPage monitor;
     FileSelectPage fileSelect;
+    CcMapSelectPage ccMapSelect;
     ContextMenuPage contextMenu;
     QuickEditPage quickEdit;
     KeyboardPage keyboard;
@@ -113,6 +117,7 @@ struct Pages {
         performer(manager, context),
         song(manager, context),
         routing(manager, context),
+        matrixRouter(manager, context),
         midiOutput(manager, context),
         userScale(manager, context),
         modulator(manager, context),
@@ -123,6 +128,7 @@ struct Pages {
         clockSetup(manager, context),
         monitor(manager, context),
         fileSelect(manager, context),
+        ccMapSelect(manager, context),
         contextMenu(manager, context),
         quickEdit(manager, context),
         keyboard(manager, context),

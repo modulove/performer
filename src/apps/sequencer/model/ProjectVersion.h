@@ -101,6 +101,9 @@ enum ProjectVersion {
     // added Modulator::bipolar (ADSR bipolar mode)
     Version34 = 34,
 
+    // added Project::globalTimingQuantize
+    Version35 = 35,
+
     // automatically derive latest version
     Last,
     Latest = Last - 1,

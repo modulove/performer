@@ -62,6 +62,8 @@ private:
         MidiProgramOffset,
         CvGateInput,
         CurveCvInput,
+        GlobalTimingQuantize,
+        GlobalCaptureTiming,
         Last
     };
 
@@ -82,6 +84,8 @@ private:
         case MidiProgramOffset:     return "MIDI Pgm Off.";
         case CvGateInput:           return "CV/Gate Input";
         case CurveCvInput:          return "Curve CV Input";
+        case GlobalTimingQuantize:  return "Global Timing";
+        case GlobalCaptureTiming:   return "Capture Timing";
         case Last:                  break;
         }
         return nullptr;
@@ -138,6 +142,12 @@ private:
         case CurveCvInput:
             _project.printCurveCvInput(str);
             break;
+        case GlobalTimingQuantize:
+            _project.printGlobalTimingQuantize(str);
+            break;
+        case GlobalCaptureTiming:
+            _project.printGlobalCaptureTiming(str);
+            break;
         case Last:
             break;
         }
@@ -188,6 +198,12 @@ private:
             break;
         case CurveCvInput:
             _project.editCurveCvInput(value, shift);
+            break;
+        case GlobalTimingQuantize:
+            _project.editGlobalTimingQuantize(value, shift);
+            break;
+        case GlobalCaptureTiming:
+            _project.editGlobalCaptureTiming(value, shift);
             break;
         case Last:
             break;

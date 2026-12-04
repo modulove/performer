@@ -308,6 +308,42 @@ public:
         str(Types::curveCvInput(_curveCvInput));
     }
 
+    // globalTimingQuantize
+
+    int globalTimingQuantize() const { return _globalTimingQuantize; }
+    void setGlobalTimingQuantize(int quantize) {
+        _globalTimingQuantize = clamp(quantize, 0, 100);
+    }
+
+    void editGlobalTimingQuantize(int value, bool shift) {
+        setGlobalTimingQuantize(_globalTimingQuantize + value * (shift ? 1 : 5));
+    }
+
+    void printGlobalTimingQuantize(StringBuilder &str) const {
+        str("%d%%", _globalTimingQuantize);
+    }
+
+    // Apply global timing to all tracks
+    void applyGlobalTimingToAllTracks();
+
+    // globalCaptureTiming
+
+    bool globalCaptureTiming() const { return _globalCaptureTiming; }
+    void setGlobalCaptureTiming(bool capture) {
+        _globalCaptureTiming = capture;
+    }
+
+    void editGlobalCaptureTiming(int value, bool shift) {
+        _globalCaptureTiming = !_globalCaptureTiming;
+    }
+
+    void printGlobalCaptureTiming(StringBuilder &str) const {
+        str(_globalCaptureTiming ? "On" : "Off");
+    }
+
+    // Apply global capture timing to all tracks
+    void applyGlobalCaptureTimingToAllTracks();
+
     // curveMidiInput
 
     // clockSetup
@@ -532,6 +568,8 @@ private:
     uint8_t _midiProgramOffset;
     Types::CvGateInput _cvGateInput;
     Types::CurveCvInput _curveCvInput;
+    uint8_t _globalTimingQuantize = 50;
+    bool _globalCaptureTiming = false;
 
     ClockSetup _clockSetup;
     TrackArray _tracks;

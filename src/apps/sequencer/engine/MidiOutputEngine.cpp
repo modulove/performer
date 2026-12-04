@@ -3,12 +3,14 @@
 
 #include "model/Model.h"
 #include "model/MidiOutput.h"
+#include "model/Settings.h"
 
 #include "core/midi/MidiMessage.h"
 
 MidiOutputEngine::MidiOutputEngine(Engine &engine, Model &model):
     _engine(engine),
-    _midiOutput(model.project().midiOutput())
+    _midiOutput(model.project().midiOutput()),
+    _userSettings(model.settings().userSettings())
 {
 }
 
@@ -194,7 +196,22 @@ void MidiOutputEngine::sendMidi(MidiPort port, const MidiMessage &message) {
     _engine.sendMidi(port, 0, message);
 }
 
+static const char * const cvRangeKeys[4] = { "cvinrange1", "cvinrange2", "cvinrange3", "cvinrange4" };
+static const char * const cvModeKeys[4]  = { "cvinmode1",  "cvinmode2",  "cvinmode3",  "cvinmode4"  };
+
 void MidiOutputEngine::sendCvIn(int cvInIndex, float cv) {
+    // read per-channel CV input range and mode settings
+    float range = 5.0f;
+    bool unipolar = false;
+    if (cvInIndex >= 0 && cvInIndex < 4) {
+        if (auto *s = _userSettings.get<CvInputRangeSetting>(cvRangeKeys[cvInIndex])) {
+            range = s->getValue();
+        }
+        if (auto *s = _userSettings.get<CvInputModeSetting>(cvModeKeys[cvInIndex])) {
+            unipolar = s->getValue() != 0;
+        }
+    }
+
     for (int outputIndex = 0; outputIndex < CONFIG_MIDI_OUTPUT_COUNT; ++outputIndex) {
         const auto &output = _midiOutput.output(outputIndex);
         if (output.event() == MidiOutput::Output::Event::ControlChange) {
@@ -203,8 +220,12 @@ void MidiOutputEngine::sendCvIn(int cvInIndex, float cv) {
                 controlSource <= MidiOutput::Output::ControlSource::LastCvIn) {
                 int sourceIndex = int(controlSource) - int(MidiOutput::Output::ControlSource::FirstCvIn);
                 if (sourceIndex == cvInIndex) {
-                    int ccValue = clamp(int((cv + 5.0f) / 10.0f * 127.0f), 0, 127);
-                    // Read target directly from output config (not from cached state)
+                    int ccValue;
+                    if (unipolar) {
+                        ccValue = clamp(int(cv / range * 127.0f), 0, 127);
+                    } else {
+                        ccValue = clamp(int((cv + range) / (2.0f * range) * 127.0f), 0, 127);
+                    }
                     MidiPort port = MidiPort(output.target().port());
                     int channel = output.target().channel();
                     sendMidi(port, MidiMessage::makeControlChange(channel, output.controlNumber(), ccValue));

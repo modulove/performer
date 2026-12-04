@@ -2,8 +2,8 @@
 
 #include "Key.h"
 
-//  Project     Layout      Routing     MidiOutput  UserScale   -       -       System
-//  SequenceEdt Sequence    Track       Song        -           -       -       Monitor
+//  Project     Layout      Routing     MidiOutput  UserScale   Modulator   Overview    System
+//  SequenceEdt Sequence    Track       Song        -           -           -           Monitor
 
 namespace PageKeyMap {
 
@@ -11,7 +11,6 @@ namespace PageKeyMap {
         Clock           = Key::Tempo,
         Pattern         = Key::Pattern,
         Performer       = Key::Performer,
-        Overview        = Key::Left,
 
         Project         = Key::Track0,
         Layout          = Key::Track1,
@@ -19,11 +18,13 @@ namespace PageKeyMap {
         MidiOutput      = Key::Track3,
         UserScale       = Key::Track4,
         Modulator       = Key::Track5,
+        Overview        = Key::Track6,
 
         SequenceEdit    = Key::Step0,
         Sequence        = Key::Step1,
         Track           = Key::Step2,
         Song            = Key::Step3,
+        MatrixRouter    = Key::Step4,
 
         System          = Key::Track7,
         Monitor         = Key::Step7,
@@ -47,6 +48,7 @@ namespace PageKeyMap {
         case Sequence:
         case Track:
         case Song:
+        case MatrixRouter:
 
         case System:
         case Monitor:

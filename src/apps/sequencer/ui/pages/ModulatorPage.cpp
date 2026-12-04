@@ -265,7 +265,12 @@ void ModulatorPage::draw(Canvas &canvas) {
             if (_routingTargetType == RoutingTargetType::CV || !_routingEventIsCC) {
                 valueStr("N/A");  // Only relevant for MIDI CC mode
             } else {
-                valueStr("CC %d", _routingCCNum);
+                const char *lbl = _model.ccLabels().label(_routingCCNum);
+                if (lbl) {
+                    valueStr("%s", lbl);
+                } else {
+                    valueStr("CC %d", _routingCCNum);
+                }
             }
             break;
         }
@@ -652,7 +657,9 @@ void ModulatorPage::draw(Canvas &canvas) {
         // Field 3: CC# (only visible in CC mode)
         if (_routingToCC) {
             canvas.setColor(_routingField == RoutingField::CCNumber ? Color::Bright : Color::Medium);
-            FixedStringBuilder<16> ccStr("CC %d", _routingCCNumber);
+            const char *lbl = _model.ccLabels().label(_routingCCNumber);
+            FixedStringBuilder<16> ccStr;
+            if (lbl) { ccStr("%s", lbl); } else { ccStr("CC %d", _routingCCNumber); }
             canvas.drawTextCentered(152, 32, 48, 8, ccStr);
         }
 
@@ -795,9 +802,16 @@ void ModulatorPage::encoder(EncoderEvent &event) {
                     }
                 }
                 break;
-            case RoutingField::CCNumber:
-                _routingCCNumber = utils::clamp(_routingCCNumber + event.value(), 0, 127);
+            case RoutingField::CCNumber: {
+                auto &labels = _model.ccLabels();
+                if (labels.isLoaded()) {
+                    int dir = event.value() > 0 ? 1 : -1;
+                    _routingCCNumber = labels.nextLabeledCC(_routingCCNumber, dir);
+                } else {
+                    _routingCCNumber = utils::clamp(_routingCCNumber + event.value(), 0, 127);
+                }
                 break;
+            }
             }
         }
         return;
@@ -846,7 +860,13 @@ void ModulatorPage::encoder(EncoderEvent &event) {
         case RoutingFunction::CCNumber:
             // Only allow editing if routing to MIDI in CC mode
             if (_routingTargetType == RoutingTargetType::Midi && _routingEventIsCC) {
-                _routingCCNum = utils::clamp(_routingCCNum + event.value(), 0, 127);
+                auto &labels = _model.ccLabels();
+                if (labels.isLoaded()) {
+                    int dir = event.value() > 0 ? 1 : -1;
+                    _routingCCNum = labels.nextLabeledCC(_routingCCNum, dir);
+                } else {
+                    _routingCCNum = utils::clamp(_routingCCNum + event.value(), 0, 127);
+                }
             }
             break;
         }
@@ -1017,6 +1037,9 @@ void ModulatorPage::contextAction(int index) {
 void ModulatorPage::quickMapToOutput(int outputIndex) {
     if (outputIndex >= CONFIG_MIDI_OUTPUT_COUNT) return;
 
+    // Lock the engine to prevent race conditions with the free-mode modulator tick loop
+    _engine.lock();
+
     // Clear any existing CV routing for this modulator to prevent conflicts
     for (int i = 0; i < CONFIG_CV_OUTPUT_CHANNELS; ++i) {
         if (_project.cvOutputModulator(i) == (_selectedModulator + 1)) {
@@ -1028,6 +1051,7 @@ void ModulatorPage::quickMapToOutput(int outputIndex) {
 
     // Check if this MIDI output is already in use for Note events (track routing)
     if (output.event() == MidiOutput::Output::Event::Note) {
+        _engine.unlock();
         showMessage(FixedStringBuilder<32>("MIDI Out %d used by track", outputIndex + 1), 3000);
         return;  // Don't overwrite track routing
     }
@@ -1047,11 +1071,13 @@ void ModulatorPage::quickMapToOutput(int outputIndex) {
         output.target().setPort(Types::MidiPort::Midi);
         output.target().setChannel(outputIndex);
 
+        _engine.unlock();
         showMessage(FixedStringBuilder<32>("Mod %d → Out %d CC%d",
             _selectedModulator + 1, outputIndex + 1, _routingCCNumber), 2000);
     } else {
         // Note Mode: Route modulator to MIDI channel as note/gate (not implemented yet)
         // This could be used for envelope triggers, etc.
+        _engine.unlock();
         showMessage("Note mode not implemented", 2000);
     }
 }
@@ -1125,6 +1151,9 @@ void ModulatorPage::applyRoutingToMidiOutput() {
         }
     }
 
+    // Lock the engine to prevent race conditions with the free-mode modulator tick loop
+    _engine.lock();
+
     // First, clear any existing CV routing for this modulator to prevent conflicts
     for (int i = 0; i < CONFIG_CV_OUTPUT_CHANNELS; ++i) {
         if (_project.cvOutputModulator(i) == (_selectedModulator + 1)) {
@@ -1139,6 +1168,7 @@ void ModulatorPage::applyRoutingToMidiOutput() {
         // Check if this MIDI output is already in use for Note events (track routing)
         // Modulators use CC events, so we can't overwrite Note events
         if (output.event() == MidiOutput::Output::Event::Note) {
+            _engine.unlock();
             showMessage(FixedStringBuilder<32>("MIDI Out %d used by track", _routingTargetIndex + 1), 3000);
             return;  // Don't overwrite track routing
         }
@@ -1161,10 +1191,12 @@ void ModulatorPage::applyRoutingToMidiOutput() {
             int midiChannel = _routingTargetIndex >= 8 ? _routingTargetIndex - 8 : _routingTargetIndex;
             output.target().setChannel(midiChannel);
 
+            _engine.unlock();
             showMessage(FixedStringBuilder<32>("Mod %d → Out %d → MIDI %d CC%d",
                 _selectedModulator + 1, _routingTargetIndex + 1, midiChannel + 1, _routingCCNum), 2000);
         } else {
             // Note Mode: Not fully supported yet for modulators
+            _engine.unlock();
             showMessage("Note mode not supported", 2000);
         }
     } else {
@@ -1172,6 +1204,7 @@ void ModulatorPage::applyRoutingToMidiOutput() {
         // The modulator value will be added to the track's CV output
         _project.setCvOutputModulator(_routingTargetIndex, _selectedModulator + 1);  // 1-8 = Mod 1-8
 
+        _engine.unlock();
         showMessage(FixedStringBuilder<32>("Mod %d → CV %d + Track",
             _selectedModulator + 1, _routingTargetIndex + 1), 2000);
     }

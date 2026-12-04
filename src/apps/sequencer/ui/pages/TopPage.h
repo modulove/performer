@@ -14,6 +14,8 @@ public:
 
     void editRoute(Routing::Target target, int trackIndex);
 
+    void navigate(int keyCode) { setMode(Mode(keyCode)); }
+
     virtual void updateLeds(Leds &leds) override;
 
     virtual void keyDown(KeyEvent &event) override;
@@ -30,6 +32,7 @@ private:
         Sequence        = PageKeyMap::Sequence,
         SequenceEdit    = PageKeyMap::SequenceEdit,
         Song            = PageKeyMap::Song,
+        MatrixRouter    = PageKeyMap::MatrixRouter,
         Routing         = PageKeyMap::Routing,
         MidiOutput      = PageKeyMap::MidiOutput,
         Pattern         = PageKeyMap::Pattern,

@@ -1,6 +1,9 @@
 #include "KeyboardPage.h"
 
+#include "Pages.h"
 #include "ui/LedPainter.h"
+#include "ui/PageKeyMap.h"
+#include "ui/pages/TopPage.h"
 #include "ui/painters/WindowPainter.h"
 #include "ui/painters/ScreenPainter.h"
 
@@ -462,12 +465,11 @@ void KeyboardPage::keyPress(KeyPressEvent &event) {
         return;
     }
 
-    // Handle page navigation when PAGE is held
-    // Check if this is a page navigation key (not step/track selection without page modifier)
-    if (key.pageModifier()) {
-        // Close keyboard for any page navigation
+    // Handle page navigation when PAGE is held - close keyboard and navigate directly
+    if (key.pageModifier() && PageKeyMap::isPageKey(key.code())) {
         close();
-        // Don't consume - let TopPage handle the navigation
+        _manager.pages().top.navigate(key.code());
+        event.consume();
         return;
     }
 
@@ -597,12 +599,26 @@ void KeyboardPage::encoder(EncoderEvent &event) {
 }
 
 void KeyboardPage::initSequence() {
+    // Snapshot before initializing
+    _model.undoManager().snapshot(
+        _project.selectedTrackIndex(),
+        _project.selectedPatternIndex(),
+        _project.selectedNoteSequence(),
+        "INIT"
+    );
     // Clear the currently selected sequence
     _project.selectedNoteSequence().clearSteps();
     showMessage("STEPS INITIALIZED");
 }
 
 void KeyboardPage::duplicateSequence() {
+    // Snapshot before duplicating
+    _model.undoManager().snapshot(
+        _project.selectedTrackIndex(),
+        _project.selectedPatternIndex(),
+        _project.selectedNoteSequence(),
+        "DUPL"
+    );
     // Duplicate the currently selected sequence
     _project.selectedNoteSequence().duplicateSteps();
     showMessage("STEPS DUPLICATED");

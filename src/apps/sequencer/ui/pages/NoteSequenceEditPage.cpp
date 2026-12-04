@@ -325,6 +325,15 @@ void NoteSequenceEditPage::keyPress(KeyPressEvent &event) {
             (currentTicks - _lastTapTicks) < os::time::ms(DoubleTapTimeout)) {
             // Double tap detected - toggle gate
             isDoubleTap = true;
+            // Snapshot before editing
+            if (_model.undoManager().shouldSnapshot(currentTicks)) {
+                _model.undoManager().snapshot(
+                    _project.selectedTrackIndex(),
+                    _project.selectedPatternIndex(),
+                    _project.selectedNoteSequence(),
+                    "GATE"
+                );
+            }
             sequence.step(stepIndex).toggleGate();
             event.consume();
             // Reset to prevent triple-tap
@@ -340,6 +349,15 @@ void NoteSequenceEditPage::keyPress(KeyPressEvent &event) {
         if (!isDoubleTap) {
             switch (layer()) {
             case Layer::Gate:
+                // Snapshot before editing
+                if (_model.undoManager().shouldSnapshot(currentTicks)) {
+                    _model.undoManager().snapshot(
+                        _project.selectedTrackIndex(),
+                        _project.selectedPatternIndex(),
+                        _project.selectedNoteSequence(),
+                        "GATE"
+                    );
+                }
                 sequence.step(stepIndex).toggleGate();
                 event.consume();
                 break;
@@ -355,6 +373,15 @@ void NoteSequenceEditPage::keyPress(KeyPressEvent &event) {
     }
 
     if (key.isEncoder()) {
+        // Snapshot before bulk gate toggle
+        if (_model.undoManager().shouldSnapshot(os::ticks())) {
+            _model.undoManager().snapshot(
+                _project.selectedTrackIndex(),
+                _project.selectedPatternIndex(),
+                _project.selectedNoteSequence(),
+                "GATE"
+            );
+        }
         if (!_showDetail && _stepSelection.any() && allSelectedStepsActive()) {
             setSelectedStepsGate(false);
         } else {
@@ -364,6 +391,15 @@ void NoteSequenceEditPage::keyPress(KeyPressEvent &event) {
 
     if (key.isLeft()) {
         if (key.shiftModifier()) {
+            // Snapshot before shifting steps
+            if (_model.undoManager().shouldSnapshot(os::ticks())) {
+                _model.undoManager().snapshot(
+                    _project.selectedTrackIndex(),
+                    _project.selectedPatternIndex(),
+                    _project.selectedNoteSequence(),
+                    "SHIFT"
+                );
+            }
             sequence.shiftSteps(_stepSelection.selected(), -1);
         } else {
             _section = std::max(0, _section - 1);
@@ -372,6 +408,15 @@ void NoteSequenceEditPage::keyPress(KeyPressEvent &event) {
     }
     if (key.isRight()) {
         if (key.shiftModifier()) {
+            // Snapshot before shifting steps
+            if (_model.undoManager().shouldSnapshot(os::ticks())) {
+                _model.undoManager().snapshot(
+                    _project.selectedTrackIndex(),
+                    _project.selectedPatternIndex(),
+                    _project.selectedNoteSequence(),
+                    "SHIFT"
+                );
+            }
             sequence.shiftSteps(_stepSelection.selected(), 1);
         } else {
             _section = std::min(3, _section + 1);
@@ -389,6 +434,27 @@ void NoteSequenceEditPage::encoder(EncoderEvent &event) {
         _showDetailTicks = os::ticks();
     } else {
         return;
+    }
+
+    // Snapshot before encoder edits
+    if (_model.undoManager().shouldSnapshot(os::ticks())) {
+        // Determine description based on current layer
+        const char *layerDesc = "EDIT";
+        switch (layer()) {
+        case Layer::Gate: layerDesc = "GATE"; break;
+        case Layer::GateProbability: layerDesc = "PROB"; break;
+        case Layer::Note: layerDesc = "NOTE"; break;
+        case Layer::NoteVariationProbability: layerDesc = "NOTE PROB"; break;
+        case Layer::Condition: layerDesc = "COND"; break;
+        default: break;
+        }
+
+        _model.undoManager().snapshot(
+            _project.selectedTrackIndex(),
+            _project.selectedPatternIndex(),
+            _project.selectedNoteSequence(),
+            layerDesc
+        );
     }
 
     for (size_t stepIndex = 0; stepIndex < sequence.steps().size(); ++stepIndex) {
@@ -454,6 +520,16 @@ void NoteSequenceEditPage::midi(MidiEvent &event) {
         const auto &message = event.message();
 
         if (message.isNoteOn()) {
+            // Snapshot before MIDI input edits
+            if (_model.undoManager().shouldSnapshot(os::ticks())) {
+                _model.undoManager().snapshot(
+                    _project.selectedTrackIndex(),
+                    _project.selectedPatternIndex(),
+                    _project.selectedNoteSequence(),
+                    "MIDI"
+                );
+            }
+
             float volts = (message.note() - 60) * (1.f / 12.f);
             int note = scale.noteFromVolts(volts);
 
@@ -768,6 +844,13 @@ bool NoteSequenceEditPage::contextActionEnabled(int index) const {
 }
 
 void NoteSequenceEditPage::initSequence() {
+    // Snapshot before initializing
+    _model.undoManager().snapshot(
+        _project.selectedTrackIndex(),
+        _project.selectedPatternIndex(),
+        _project.selectedNoteSequence(),
+        "INIT"
+    );
     _project.selectedNoteSequence().clearSteps();
     showMessage("STEPS INITIALIZED");
 }
@@ -778,11 +861,25 @@ void NoteSequenceEditPage::copySequence() {
 }
 
 void NoteSequenceEditPage::pasteSequence() {
+    // Snapshot before pasting
+    _model.undoManager().snapshot(
+        _project.selectedTrackIndex(),
+        _project.selectedPatternIndex(),
+        _project.selectedNoteSequence(),
+        "PASTE"
+    );
     _model.clipBoard().pasteNoteSequenceSteps(_project.selectedNoteSequence(), _stepSelection.selected());
     showMessage("STEPS PASTED");
 }
 
 void NoteSequenceEditPage::duplicateSequence() {
+    // Snapshot before duplicating
+    _model.undoManager().snapshot(
+        _project.selectedTrackIndex(),
+        _project.selectedPatternIndex(),
+        _project.selectedNoteSequence(),
+        "DUPL"
+    );
     _project.selectedNoteSequence().duplicateSteps();
     showMessage("STEPS DUPLICATED");
 }
@@ -790,6 +887,14 @@ void NoteSequenceEditPage::duplicateSequence() {
 void NoteSequenceEditPage::generateSequence() {
     _manager.pages().generatorSelect.show([this] (bool success, Generator::Mode mode) {
         if (success) {
+            // Snapshot before generator modifies the sequence
+            _model.undoManager().snapshot(
+                _project.selectedTrackIndex(),
+                _project.selectedPatternIndex(),
+                _project.selectedNoteSequence(),
+                "GEN"
+            );
+
             auto builder = _builderContainer.create<NoteSequenceBuilder>(_project.selectedNoteSequence(), layer());
             auto generator = Generator::execute(mode, *builder);
             if (generator) {

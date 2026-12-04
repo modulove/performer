@@ -120,6 +120,8 @@ void Project::write(VersionedSerializedWriter &writer) const {
     _midiInputSource.write(writer);
     writer.write(_cvGateInput);
     writer.write(_curveCvInput);
+    writer.write(_globalTimingQuantize);
+    writer.write(_globalCaptureTiming);
 
     _clockSetup.write(writer);
 
@@ -170,6 +172,8 @@ bool Project::read(VersionedSerializedReader &reader) {
     }
     reader.read(_cvGateInput, ProjectVersion::Version6);
     reader.read(_curveCvInput, ProjectVersion::Version11);
+    reader.read(_globalTimingQuantize, ProjectVersion::Version35);
+    reader.read(_globalCaptureTiming, ProjectVersion::Version35);
 
     _clockSetup.read(reader);
 
@@ -198,4 +202,20 @@ bool Project::read(VersionedSerializedReader &reader) {
     }
 
     return success;
+}
+
+void Project::applyGlobalTimingToAllTracks() {
+    for (auto &track : _tracks) {
+        if (track.trackMode() == Track::TrackMode::Note) {
+            track.noteTrack().setTimingQuantize(_globalTimingQuantize);
+        }
+    }
+}
+
+void Project::applyGlobalCaptureTimingToAllTracks() {
+    for (auto &track : _tracks) {
+        if (track.trackMode() == Track::TrackMode::Note) {
+            track.noteTrack().setCaptureTiming(_globalCaptureTiming);
+        }
+    }
 }

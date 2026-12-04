@@ -6,6 +6,7 @@
 
 #include "model/MidiConfig.h"
 #include "model/MidiOutput.h"
+#include "model/UserSettings.h"
 
 #include <array>
 #include <cstdint>
@@ -76,6 +77,7 @@ private:
 
     Engine &_engine;
     const MidiOutput &_midiOutput;
+    UserSettings &_userSettings;
     std::array<OutputState, CONFIG_MIDI_OUTPUT_COUNT> _outputStates;
     uint32_t _lastSendCCTicks = 0;
 };

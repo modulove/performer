@@ -37,6 +37,8 @@ set(sources
     # model/FlashPatternStorage.cpp  # DISABLED - causes runtime crashes
     # model/MidiCvTrack.cpp  # DISABLED - removed for memory
     model/MidiOutput.cpp
+    model/CcLabels.cpp
+    model/MatrixRouter.cpp
     model/Model.cpp
     model/ModelUtils.cpp
     model/NoteSequence.cpp
@@ -50,6 +52,7 @@ set(sources
     model/TimeSignature.cpp
     model/Track.cpp
     model/Types.cpp
+    model/UndoManager.cpp
     model/UserScale.cpp
     model/UserSettings.cpp
     # ui
@@ -78,6 +81,7 @@ set(sources
     ui/pages/ContextMenuPage.cpp
     # ui/pages/CurveSequenceEditPage.cpp  # DISABLED - removed for memory
     # ui/pages/CurveSequencePage.cpp  # DISABLED - removed for memory
+    ui/pages/CcMapSelectPage.cpp
     ui/pages/FileSelectPage.cpp
     ui/pages/GeneratorPage.cpp
     ui/pages/GeneratorSelectPage.cpp
@@ -94,6 +98,7 @@ set(sources
     ui/pages/PatternPage.cpp
     ui/pages/PerformerPage.cpp
     ui/pages/ProjectPage.cpp
+    ui/pages/MatrixRouterPage.cpp
     ui/pages/QuickEditPage.cpp
     ui/pages/RoutingPage.cpp
     ui/pages/SongPage.cpp
@@ -121,7 +126,7 @@ if(${PLATFORM} STREQUAL "stm32")
     target_link_libraries(sequencer sequencer_shared)
     platform_postprocess_executable(sequencer)
     # override linker script
-    set_target_properties(sequencer PROPERTIES LINK_FLAGS "-T ${CMAKE_CURRENT_SOURCE_DIR}/sequencer.ld")
+    set_target_properties(sequencer PROPERTIES LINK_FLAGS "-T\"${CMAKE_CURRENT_SOURCE_DIR}/sequencer.ld\"")
 
     # create update file
     add_custom_command(TARGET sequencer POST_BUILD COMMAND ${CMAKE_SOURCE_DIR}/scripts/makeupdate sequencer.bin ${update_file})
@@ -130,7 +135,7 @@ if(${PLATFORM} STREQUAL "stm32")
     target_link_libraries(sequencer_standalone sequencer_shared)
     platform_postprocess_executable(sequencer_standalone)
     # override linker script
-    set_target_properties(sequencer_standalone PROPERTIES LINK_FLAGS "-T ${CMAKE_CURRENT_SOURCE_DIR}/sequencer_standalone.ld")
+    set_target_properties(sequencer_standalone PROPERTIES LINK_FLAGS "-T\"${CMAKE_CURRENT_SOURCE_DIR}/sequencer_standalone.ld\"")
 endif()
 
 if(${PLATFORM} STREQUAL "sim")

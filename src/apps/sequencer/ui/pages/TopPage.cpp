@@ -7,6 +7,7 @@
 
 #include "ui/LedPainter.h"
 #include "os/os.h"
+#include "core/utils/StringBuilder.h"
 
 TopPage::TopPage(PageManager &manager, PageContext &context) :
     BasePage(manager, context)
@@ -91,9 +92,56 @@ void TopPage::keyPress(KeyPressEvent &event) {
     auto &pages = _manager.pages();
     const auto &key = event.key();
 
-    // Page+Right: Toggle track bank
+    // PAGE + Left: Undo
+    if (key.pageModifier() && key.isLeft()) {
+        int trackIndex, patternIndex;
+        NoteSequence sequence;
+        const char *description;
+
+        if (_model.undoManager().undo(trackIndex, patternIndex, sequence, description)) {
+            // Restore the sequence
+            Model::WriteLock lock;
+            _project.setSelectedTrackIndex(trackIndex);
+            _project.setSelectedPatternIndex(patternIndex);
+            _project.selectedNoteSequence() = sequence;
+
+            // Show description if available
+            if (description && description[0] != '\0') {
+                FixedStringBuilder<24> msg("UNDO %s", description);
+                showMessage(msg);
+            } else {
+                showMessage("UNDO");
+            }
+        } else {
+            showMessage("NO UNDO");
+        }
+        event.consume();
+        return;
+    }
+
+    // PAGE + Right: Redo
     if (key.pageModifier() && key.isRight()) {
-        _trackBank = 1 - _trackBank;  // Toggle between 0 and 1
+        int trackIndex, patternIndex;
+        NoteSequence sequence;
+        const char *description;
+
+        if (_model.undoManager().redo(trackIndex, patternIndex, sequence, description)) {
+            // Restore the sequence
+            Model::WriteLock lock;
+            _project.setSelectedTrackIndex(trackIndex);
+            _project.setSelectedPatternIndex(patternIndex);
+            _project.selectedNoteSequence() = sequence;
+
+            // Show description if available
+            if (description && description[0] != '\0') {
+                FixedStringBuilder<24> msg("REDO %s", description);
+                showMessage(msg);
+            } else {
+                showMessage("REDO");
+            }
+        } else {
+            showMessage("NO REDO");
+        }
         event.consume();
         return;
     }
@@ -223,6 +271,9 @@ void TopPage::setMode(Mode mode) {
         break;
     case Mode::Song:
         setMainPage(pages.song);
+        break;
+    case Mode::MatrixRouter:
+        setMainPage(pages.matrixRouter);
         break;
     case Mode::Routing:
         setMainPage(pages.routing);
