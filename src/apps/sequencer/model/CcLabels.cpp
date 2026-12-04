@@ -61,14 +61,24 @@ bool CcLabels::loadFromPath(const char *path) {
     return true;
 }
 
+// case-insensitive ".txt" extension check (FatFS may return 8.3 uppercase
+// names or mixed-case long filenames depending on LFN configuration)
+static bool hasTxtExtension(const char *name, int len) {
+    if (len < 5) return false;
+    const char *ext = name + len - 4;
+    return ext[0] == '.' &&
+           (ext[1] == 'T' || ext[1] == 't') &&
+           (ext[2] == 'X' || ext[2] == 'x') &&
+           (ext[3] == 'T' || ext[3] == 't');
+}
+
 int CcLabels::scanMaps() {
     _mapCount = 0;
     fs::Directory dir(MapsFolder);
     while (dir.next() && _mapCount < MaxMaps) {
         const char *name = dir.info().name();
         int len = strlen(name);
-        // FatFS returns uppercase 8.3 names on FAT32 — check for .TXT extension
-        if (len < 5 || strcmp(name + len - 4, ".TXT") != 0) continue;
+        if (!hasTxtExtension(name, len)) continue;
 
         strncpy(_maps[_mapCount].filename, name, MaxFilenameLen);
         _maps[_mapCount].filename[MaxFilenameLen] = '\0';
@@ -97,9 +107,9 @@ bool CcLabels::loadMap(int index) {
 }
 
 void CcLabels::filenameToTitle(const char *filename, char *titleOut) {
-    // Strip .TXT extension, replace underscores with spaces
+    // Strip .txt extension (any case), replace underscores with spaces
     int len = strlen(filename);
-    int titleLen = (len >= 4 && strcmp(filename + len - 4, ".TXT") == 0) ? len - 4 : len;
+    int titleLen = hasTxtExtension(filename, len) ? len - 4 : len;
     if (titleLen > MaxTitleLen) titleLen = MaxTitleLen;
     for (int i = 0; i < titleLen; ++i) {
         titleOut[i] = (filename[i] == '_') ? ' ' : filename[i];

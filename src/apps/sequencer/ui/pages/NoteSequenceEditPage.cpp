@@ -436,8 +436,9 @@ void NoteSequenceEditPage::encoder(EncoderEvent &event) {
         return;
     }
 
-    // Snapshot before encoder edits
-    if (_model.undoManager().shouldSnapshot(os::ticks())) {
+    // Snapshot before encoder edits (only when steps are selected — otherwise
+    // nothing is edited and identical snapshots would evict real history)
+    if (_stepSelection.any() && _model.undoManager().shouldSnapshot(os::ticks())) {
         // Determine description based on current layer
         const char *layerDesc = "EDIT";
         switch (layer()) {

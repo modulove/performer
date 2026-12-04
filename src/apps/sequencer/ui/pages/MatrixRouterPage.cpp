@@ -504,13 +504,19 @@ void MatrixRouterPage::executeContextMenuItem(int idx) {
 void MatrixRouterPage::randomizeRouting() {
     auto &router = _model.matrixRouter();
     router.clear();
+    // randomize within the current view (source tab, dest tab, CC bank, MIDI
+    // channel) so every generated connection is visible and editable
     for (int i = 0; i < 8; ++i) {
-        uint8_t srcType  = nextRand() % 3;
-        uint8_t srcIndex = (srcType == 1) ? nextRand() % 4 : nextRand() % 8;
-        uint8_t dstCC    = nextRand() % 16;
-        uint8_t dstCh    = nextRand() % 16;
+        uint8_t srcIndex;
+        if (_srcTab == 1)      srcIndex = nextRand() % 4;   // CV in
+        else if (_srcTab == 2) srcIndex = nextRand() % 16;  // tracks
+        else                   srcIndex = nextRand() % 8;   // modulators
+        uint8_t dstCC, dstCh;
+        if (_destTab == 0)      { dstCC = _ccBank * 16 + nextRand() % 16; dstCh = _midiCh; }
+        else if (_destTab == 1) { dstCC = nextRand() % 16; dstCh = kSeqChBase | _seqParam; }
+        else                    { dstCC = nextRand() % 8;  dstCh = kCVChBase; }
         int8_t  amount   = (int8_t)(((int)(nextRand() % 201)) - 100);
-        router.addOrUpdate(srcType, srcIndex, dstCC, dstCh, amount);
+        router.addOrUpdate(_srcTab, srcIndex, dstCC, dstCh, amount);
     }
 }
 
@@ -657,8 +663,12 @@ void MatrixRouterPage::keyPress(KeyPressEvent &event) {
         return;
     }
 
-    // Context menu: consume all input when open (encoder navigates/confirms)
+    // Context menu: encoder press executes the selected item; everything else
+    // is consumed while the menu is open (encoder rotation navigates)
     if (_contextMenuOpen) {
+        if (key.isEncoder()) {
+            executeContextMenuItem(_contextMenuSel);
+        }
         event.consume();
         return;
     }

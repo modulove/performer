@@ -34,6 +34,10 @@ public:
         }
     }
 
+    // row indices for ProjectPage's shift+encoder "apply to all tracks" actions
+    int globalTimingQuantizeRow() const { return int(GlobalTimingQuantize); }
+    int globalCaptureTimingRow() const { return int(GlobalCaptureTiming); }
+
     virtual Routing::Target routingTarget(int row) const override {
         switch (Item(row)) {
         case Tempo:

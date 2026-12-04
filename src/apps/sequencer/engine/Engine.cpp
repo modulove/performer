@@ -125,7 +125,8 @@ void Engine::update() {
     // send CV inputs to MIDI CC (rate-limited to ~50Hz to avoid flooding MIDI TX buffer)
     {
         uint32_t nowTicks = os::ticks();
-        if (nowTicks >= _lastCvInSendTicks + os::time::ms(20)) {
+        // subtraction form is safe across tick counter wrap-around
+        if (nowTicks - _lastCvInSendTicks >= os::time::ms(20)) {
             _lastCvInSendTicks = nowTicks;
             for (int cvInIndex = 0; cvInIndex < CONFIG_CV_INPUT_CHANNELS; ++cvInIndex) {
                 _midiOutputEngine.sendCvIn(cvInIndex, _cvInput.channel(cvInIndex));
@@ -188,7 +189,8 @@ void Engine::update() {
         // Rate-limit free-mode MIDI sends to ~50Hz (same as update() CC rate)
         bool sendFreeModMidi = false;
         uint32_t nowTicks = os::ticks();
-        if (nowTicks >= _lastFreeModSendTicks + os::time::ms(20)) {
+        // subtraction form is safe across tick counter wrap-around
+        if (nowTicks - _lastFreeModSendTicks >= os::time::ms(20)) {
             sendFreeModMidi = true;
             _lastFreeModSendTicks = nowTicks;
         }

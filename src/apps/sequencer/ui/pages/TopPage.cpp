@@ -96,18 +96,21 @@ void TopPage::keyPress(KeyPressEvent &event) {
 
     // PAGE + Left: Undo
     if (key.pageModifier() && key.isLeft()) {
-        int trackIndex, patternIndex;
-        NoteSequence sequence;
-        const char *description;
+        auto &undoManager = _model.undoManager();
+        int undoTrack = undoManager.undoTrackIndex();
 
-        if (_model.undoManager().undo(trackIndex, patternIndex, sequence, description)) {
-            if (_project.track(trackIndex).trackMode() != Track::TrackMode::Note) {
-                // track mode changed since the snapshot; restoring would hit
-                // the "invalid track mode" assert
-                showMessage("UNDO N/A");
-                event.consume();
-                return;
-            }
+        if (undoTrack < 0) {
+            showMessage("NO UNDO");
+        } else if (_project.track(undoTrack).trackMode() != Track::TrackMode::Note) {
+            // track mode changed since the snapshot; restoring would hit the
+            // "invalid track mode" assert. History is left untouched.
+            showMessage("UNDO N/A");
+        } else {
+            int trackIndex, patternIndex;
+            NoteSequence sequence;
+            const char *description;
+            undoManager.undo(_project, trackIndex, patternIndex, sequence, description);
+
             // Restore the sequence
             Model::WriteLock lock;
             _project.setSelectedTrackIndex(trackIndex);
@@ -121,8 +124,6 @@ void TopPage::keyPress(KeyPressEvent &event) {
             } else {
                 showMessage("UNDO");
             }
-        } else {
-            showMessage("NO UNDO");
         }
         event.consume();
         return;
@@ -130,18 +131,21 @@ void TopPage::keyPress(KeyPressEvent &event) {
 
     // PAGE + Right: Redo
     if (key.pageModifier() && key.isRight()) {
-        int trackIndex, patternIndex;
-        NoteSequence sequence;
-        const char *description;
+        auto &undoManager = _model.undoManager();
+        int redoTrack = undoManager.redoTrackIndex();
 
-        if (_model.undoManager().redo(trackIndex, patternIndex, sequence, description)) {
-            if (_project.track(trackIndex).trackMode() != Track::TrackMode::Note) {
-                // track mode changed since the snapshot; restoring would hit
-                // the "invalid track mode" assert
-                showMessage("REDO N/A");
-                event.consume();
-                return;
-            }
+        if (redoTrack < 0) {
+            showMessage("NO REDO");
+        } else if (_project.track(redoTrack).trackMode() != Track::TrackMode::Note) {
+            // track mode changed since the snapshot; restoring would hit the
+            // "invalid track mode" assert. History is left untouched.
+            showMessage("REDO N/A");
+        } else {
+            int trackIndex, patternIndex;
+            NoteSequence sequence;
+            const char *description;
+            undoManager.redo(trackIndex, patternIndex, sequence, description);
+
             // Restore the sequence
             Model::WriteLock lock;
             _project.setSelectedTrackIndex(trackIndex);
@@ -155,8 +159,6 @@ void TopPage::keyPress(KeyPressEvent &event) {
             } else {
                 showMessage("REDO");
             }
-        } else {
-            showMessage("NO REDO");
         }
         event.consume();
         return;
