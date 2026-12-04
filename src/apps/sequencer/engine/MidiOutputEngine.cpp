@@ -12,6 +12,12 @@ MidiOutputEngine::MidiOutputEngine(Engine &engine, Model &model):
     _midiOutput(model.project().midiOutput()),
     _userSettings(model.settings().userSettings())
 {
+    static const char * const cvRangeKeys[4] = { "cvinrange1", "cvinrange2", "cvinrange3", "cvinrange4" };
+    static const char * const cvModeKeys[4]  = { "cvinmode1",  "cvinmode2",  "cvinmode3",  "cvinmode4"  };
+    for (int i = 0; i < 4; ++i) {
+        _cvInRange[i] = _userSettings.get<CvInputRangeSetting>(cvRangeKeys[i]);
+        _cvInMode[i] = _userSettings.get<CvInputModeSetting>(cvModeKeys[i]);
+    }
 }
 
 void MidiOutputEngine::reset() {
@@ -196,20 +202,20 @@ void MidiOutputEngine::sendMidi(MidiPort port, const MidiMessage &message) {
     _engine.sendMidi(port, 0, message);
 }
 
-static const char * const cvRangeKeys[4] = { "cvinrange1", "cvinrange2", "cvinrange3", "cvinrange4" };
-static const char * const cvModeKeys[4]  = { "cvinmode1",  "cvinmode2",  "cvinmode3",  "cvinmode4"  };
-
 void MidiOutputEngine::sendCvIn(int cvInIndex, float cv) {
     // read per-channel CV input range and mode settings
     float range = 5.0f;
     bool unipolar = false;
     if (cvInIndex >= 0 && cvInIndex < 4) {
-        if (auto *s = _userSettings.get<CvInputRangeSetting>(cvRangeKeys[cvInIndex])) {
+        if (auto *s = _cvInRange[cvInIndex]) {
             range = s->getValue();
         }
-        if (auto *s = _userSettings.get<CvInputModeSetting>(cvModeKeys[cvInIndex])) {
+        if (auto *s = _cvInMode[cvInIndex]) {
             unipolar = s->getValue() != 0;
         }
+    }
+    if (!(range > 0.f)) {
+        range = 5.0f;
     }
 
     for (int outputIndex = 0; outputIndex < CONFIG_MIDI_OUTPUT_COUNT; ++outputIndex) {

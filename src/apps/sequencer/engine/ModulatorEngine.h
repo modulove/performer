@@ -113,7 +113,7 @@ public:
             // Store processed value in history for visualization (map back to bipolar -127 to +127)
             int historyValue = _currentValue[index] - 64;  // Convert 0-127 back to -64 to +63
             historyValue = historyValue * 2;  // Scale to approximate -127 to +127 range
-            _randomHistory[index][_randomHistoryPos[index]] = historyValue;
+            _randomHistory[index][_randomHistoryPos[index]] = int8_t(historyValue);
             _randomHistoryPos[index] = (_randomHistoryPos[index] + 1) % RandomHistorySize;
             return;
         }
@@ -223,7 +223,7 @@ public:
             // Store processed value in history for visualization (map back to bipolar -127 to +127)
             int historyValue = _currentValue[index] - 64;  // Convert 0-127 back to -64 to +63
             historyValue = historyValue * 2;  // Scale to approximate -127 to +127 range
-            _randomHistory[index][_randomHistoryPos[index]] = historyValue;
+            _randomHistory[index][_randomHistoryPos[index]] = int8_t(historyValue);
             _randomHistoryPos[index] = (_randomHistoryPos[index] + 1) % RandomHistorySize;
             return;
         }
@@ -390,7 +390,7 @@ public:
         if (modulator.shape() == Modulator::Shape::Random) {
             int historyValue = _currentValue[index] - 64;
             historyValue = historyValue * 2;
-            _randomHistory[index][_randomHistoryPos[index]] = historyValue;
+            _randomHistory[index][_randomHistoryPos[index]] = int8_t(historyValue);
             _randomHistoryPos[index] = (_randomHistoryPos[index] + 1) % RandomHistorySize;
         }
     }
@@ -531,6 +531,7 @@ private:
     float _tickDurationSec = DefaultTickDurationSec;
 
     // Random mode history buffer (circular buffer for scrolling display)
-    int _randomHistory[CONFIG_MODULATOR_COUNT][RandomHistorySize] = {{0}};
+    // stored values are (0..127 - 64) * 2 = -128..126, which is exactly int8_t
+    int8_t _randomHistory[CONFIG_MODULATOR_COUNT][RandomHistorySize] = {{0}};
     int _randomHistoryPos[CONFIG_MODULATOR_COUNT] = {0};
 };

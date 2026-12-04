@@ -78,6 +78,9 @@ private:
     Engine &_engine;
     const MidiOutput &_midiOutput;
     UserSettings &_userSettings;
+    // looked up once: string-keyed lookups don't belong in the engine task
+    CvInputRangeSetting *_cvInRange[4] = {};
+    CvInputModeSetting *_cvInMode[4] = {};
     std::array<OutputState, CONFIG_MIDI_OUTPUT_COUNT> _outputStates;
     uint32_t _lastSendCCTicks = 0;
 };
