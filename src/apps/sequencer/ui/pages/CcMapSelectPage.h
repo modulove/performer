@@ -7,7 +7,7 @@
 #include <functional>
 
 // Modal page for selecting a CC label map file from the CCMAPS/ folder.
-// Scan results come from CcLabels::scanMaps() called in show().
+// show() scans CCMAPS/ on the file task (FatFS is not reentrant).
 // F4 = Cancel, F5 = Load (or press encoder to load).
 class CcMapSelectPage : public ListPage {
 public:
@@ -31,5 +31,6 @@ private:
     void closeWithResult(bool result);
 
     ResultCallback  _callback;
+    volatile bool   _scanning = false;  // set while the file task scans CCMAPS/
     CcMapListModel  _listModel;
 };

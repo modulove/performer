@@ -1,5 +1,7 @@
 #include "CcMapSelectPage.h"
 
+#include "model/FileManager.h"
+
 #include "ui/painters/WindowPainter.h"
 
 static const char *functionNames[] = { nullptr, nullptr, nullptr, "CANCEL", "LOAD" };
@@ -11,8 +13,17 @@ CcMapSelectPage::CcMapSelectPage(PageManager &manager, PageContext &context) :
 
 void CcMapSelectPage::show(ResultCallback callback) {
     _callback = callback;
-    _model.ccLabels().scanMaps();
     setSelectedRow(0);
+    auto &labels = _model.ccLabels();
+    _scanning = true;
+    if (!FileManager::task([&labels] () {
+        labels.scanMaps();
+        return fs::OK;
+    }, [this] (fs::Error) {
+        _scanning = false;
+    })) {
+        showMessage("SD CARD BUSY");
+    }
     ListPage::show();
 }
 
@@ -25,7 +36,7 @@ void CcMapSelectPage::draw(Canvas &canvas) {
 
     int count = _model.ccLabels().mapCount();
     WindowPainter::drawHeader(canvas, _model, _engine,
-        count > 0 ? "SELECT CC MAP" : "NO MAPS IN CCMAPS/");
+        _scanning ? "SCANNING ..." : count > 0 ? "SELECT CC MAP" : "NO MAPS IN CCMAPS/");
     WindowPainter::drawFooter(canvas, functionNames, pageKeyState());
 
     ListPage::draw(canvas);
@@ -59,6 +70,9 @@ void CcMapSelectPage::keyPress(KeyPressEvent &event) {
 }
 
 void CcMapSelectPage::closeWithResult(bool result) {
+    if (result && (_scanning || selectedRow() >= _model.ccLabels().mapCount())) {
+        return;  // nothing (yet) to load
+    }
     int index = selectedRow();
     Page::close();
     if (_callback) {

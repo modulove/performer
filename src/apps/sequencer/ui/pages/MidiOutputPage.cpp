@@ -2,6 +2,8 @@
 
 #include "Pages.h"
 
+#include "model/FileManager.h"
+
 #include "ui/painters/WindowPainter.h"
 #include "ui/LedPainter.h"
 
@@ -18,8 +20,13 @@ void MidiOutputPage::reset() {
 }
 
 void MidiOutputPage::enter() {
-    if (!_model.ccLabels().isLoaded()) {
-        _model.ccLabels().load();
+    // load CCMAP.TXT on the file task (FatFS is not reentrant, so the UI task
+    // must not touch the card while the file task may be using it)
+    auto &labels = _model.ccLabels();
+    if (!labels.isLoaded() && FileManager::volumeMounted() && !FileManager::taskPending()) {
+        FileManager::task([&labels] () {
+            return labels.load() ? fs::OK : fs::NO_FILE;
+        }, [] (fs::Error) {});
     }
 }
 
@@ -130,13 +137,22 @@ void MidiOutputPage::keyPress(KeyPressEvent &event) {
                 if (index == 0) {
                     _manager.pages().ccMapSelect.show([this] (bool ok, int mapIndex) {
                         if (ok) {
-                            bool loaded = _model.ccLabels().loadMap(mapIndex);
-                            showMessage(loaded ? "CC MAP LOADED" : "LOAD FAILED");
+                            auto &labels = _model.ccLabels();
+                            FileManager::task([&labels, mapIndex] () {
+                                return labels.loadMap(mapIndex) ? fs::OK : fs::NO_FILE;
+                            }, [this] (fs::Error result) {
+                                showMessage(result == fs::OK ? "CC MAP LOADED" :
+                                            result == fs::LOCKED ? "SD CARD BUSY" : "LOAD FAILED");
+                            });
                         }
                     });
                 } else if (index == 1) {
-                    _model.ccLabels().clear();
-                    showMessage("CC MAP CLEARED");
+                    if (FileManager::taskPending()) {
+                        showMessage("SD CARD BUSY");
+                    } else {
+                        _model.ccLabels().clear();
+                        showMessage("CC MAP CLEARED");
+                    }
                 }
             },
             [&] (int) { return true; }

@@ -52,7 +52,11 @@ public:
     using TaskExecuteCallback = std::function<fs::Error(void)>;
     using TaskResultCallback = std::function<void(fs::Error)>;
 
-    static void task(TaskExecuteCallback executeCallback, TaskResultCallback resultCallback);
+    // Queue a job for the file task. There is a single slot: while another job is
+    // pending or running the job is not queued, resultCallback(fs::LOCKED) is
+    // called immediately (in the caller's task) and false is returned.
+    static bool task(TaskExecuteCallback executeCallback, TaskResultCallback resultCallback);
+    static bool taskPending() { return _taskPending != 0; }
     static void processTask();
 
 private:

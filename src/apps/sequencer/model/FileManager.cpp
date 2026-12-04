@@ -263,10 +263,23 @@ bool FileManager::slotUsed(FileType type, int slot) {
     return info.used;
 }
 
-void FileManager::task(TaskExecuteCallback executeCallback, TaskResultCallback resultCallback) {
+bool FileManager::task(TaskExecuteCallback executeCallback, TaskResultCallback resultCallback) {
+    // Previously a second request silently replaced a pending/running one: the
+    // first job was lost and the running job could report to the wrong callback.
+    if (_taskPending) {
+        // report the failure through the normal path so callers always get to
+        // close their busy page / resume the engine
+        if (resultCallback) {
+            resultCallback(fs::LOCKED);
+        }
+        return false;
+    }
     _taskExecuteCallback = executeCallback;
     _taskResultCallback = resultCallback;
+    // callbacks must be in place before the file task sees the flag
+    asm volatile ("" ::: "memory");
     _taskPending = 1;
+    return true;
 }
 
 void FileManager::processTask() {
@@ -290,9 +303,17 @@ void FileManager::processTask() {
     }
 
     if (_taskPending) {
+        asm volatile ("" ::: "memory");
         fs::Error result = _taskExecuteCallback();
+        // take the result callback before releasing the slot; a new task() from
+        // the UI may replace it as soon as _taskPending is cleared
+        TaskResultCallback resultCallback = std::move(_taskResultCallback);
+        _taskExecuteCallback = nullptr;
+        asm volatile ("" ::: "memory");
         _taskPending = 0;
-        _taskResultCallback(result);
+        if (resultCallback) {
+            resultCallback(result);
+        }
     }
 }
 

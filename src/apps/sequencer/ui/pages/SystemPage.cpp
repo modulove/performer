@@ -357,7 +357,11 @@ void SystemPage::saveSettingsToFlash() {
         _model.settings().writeToFlash();
         return fs::OK;
     }, [this] (fs::Error result) {
-        showMessage("SETTINGS SAVED");
+        if (result == fs::OK) {
+            showMessage("SETTINGS SAVED");
+        } else {
+            showMessage(FixedStringBuilder<32>("FAILED (%s)", fs::errorToString(result)));
+        }
         // TODO lock ui mutex
         _manager.pages().busy.close();
         _engine.resume();
