@@ -131,6 +131,8 @@ void Engine::update() {
             for (int cvInIndex = 0; cvInIndex < CONFIG_CV_INPUT_CHANNELS; ++cvInIndex) {
                 _midiOutputEngine.sendCvIn(cvInIndex, _cvInput.channel(cvInIndex));
             }
+            // matrix router CC sends share the same ~50Hz cadence (change-gated inside)
+            _midiOutputEngine.sendMatrixRouter();
         }
     }
 

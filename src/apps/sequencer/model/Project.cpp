@@ -69,6 +69,8 @@ void Project::clear() {
         modulator.clear();
     }
 
+    _matrixRouter.clear();
+
     setSelectedTrackIndex(0);
     setSelectedPatternIndex(0);
 
@@ -146,6 +148,8 @@ void Project::write(VersionedSerializedWriter &writer) const {
 
     writeArray(writer, _modulators);
 
+    _matrixRouter.write(writer);
+
     writer.writeHash();
 
     _autoLoaded = false;
@@ -202,6 +206,10 @@ bool Project::read(VersionedSerializedReader &reader) {
 
     if (reader.dataVersion() >= ProjectVersion::Version36) {
         readArray(reader, _modulators);
+    }
+
+    if (reader.dataVersion() >= ProjectVersion::Version37) {
+        _matrixRouter.read(reader);
     }
 
     // never trust indices from a file: they index track engines / arrays directly

@@ -455,8 +455,9 @@ void MatrixRouterPage::drawLabelPopup(Canvas &canvas) const {
 // ── Draw: context menu ────────────────────────────────────────────────────────
 
 void MatrixRouterPage::drawContextMenu(Canvas &canvas) const {
-    static const char * const kMenuItems[] = { "CLR ALL", "RNDM", "SAVE", "LOAD" };
-    static constexpr int kCnt  = 4;
+    // connections are saved/loaded with the project (ProjectVersion37)
+    static const char * const kMenuItems[] = { "CLR ALL", "RNDM" };
+    static constexpr int kCnt  = 2;
     static constexpr int kMW   = 80;
     static constexpr int kMH   = 4 + kCnt * 9;
     static constexpr int kMX   = (256 - kMW) / 2;
@@ -490,12 +491,6 @@ void MatrixRouterPage::executeContextMenuItem(int idx) {
     case 1:  // RNDM
         randomizeRouting();
         showMessage("RANDOMIZED");
-        break;
-    case 2:  // SAVE
-        showMessage("NOT YET");
-        break;
-    case 3:  // LOAD
-        showMessage("NOT YET");
         break;
     }
     _contextMenuOpen = false;
@@ -889,7 +884,7 @@ void MatrixRouterPage::encoder(EncoderEvent &event) {
 
     // Context menu navigation
     if (_contextMenuOpen) {
-        static constexpr int kMenuCount = 4;
+        static constexpr int kMenuCount = 2;  // CLR ALL, RNDM
         if (delta > 0) _contextMenuSel = (_contextMenuSel + 1) % kMenuCount;
         else           _contextMenuSel = (_contextMenuSel + kMenuCount - 1) % kMenuCount;
         event.consume();

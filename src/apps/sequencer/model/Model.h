@@ -40,8 +40,9 @@ public:
     const CcLabels &ccLabels() const { return _ccLabels; }
           CcLabels &ccLabels()       { return _ccLabels; }
 
-    const MatrixRouter &matrixRouter() const { return _matrixRouter; }
-          MatrixRouter &matrixRouter()       { return _matrixRouter; }
+    // owned by the project (saved/loaded with it); kept here for UI convenience
+    const MatrixRouter &matrixRouter() const { return _project.matrixRouter(); }
+          MatrixRouter &matrixRouter()       { return _project.matrixRouter(); }
 
     const ClipBoard &clipBoard() const { return _clipBoard; }
           ClipBoard &clipBoard()       { return _clipBoard; }
@@ -61,7 +62,6 @@ private:
     Project _project;
     Settings _settings;
     CcLabels _ccLabels;
-    MatrixRouter _matrixRouter;
     ClipBoard _clipBoard;
     UndoManager _undoManager;
 };

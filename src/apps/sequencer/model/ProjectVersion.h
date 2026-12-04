@@ -108,6 +108,10 @@ enum ProjectVersion {
     // appended at the end of the project so older files still load
     Version36 = 36,
 
+    // added Project::matrixRouter (patch-bay connections saved with the project),
+    // appended at the end of the project so older files still load
+    Version37 = 37,
+
     // automatically derive latest version
     Last,
     Latest = Last - 1,

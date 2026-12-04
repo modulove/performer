@@ -7,9 +7,12 @@
 
 #include "core/midi/MidiMessage.h"
 
+#include <cstring>
+
 MidiOutputEngine::MidiOutputEngine(Engine &engine, Model &model):
     _engine(engine),
     _midiOutput(model.project().midiOutput()),
+    _matrixRouter(model.project().matrixRouter()),
     _userSettings(model.settings().userSettings())
 {
     static const char * const cvRangeKeys[4] = { "cvinrange1", "cvinrange2", "cvinrange3", "cvinrange4" };
@@ -18,12 +21,14 @@ MidiOutputEngine::MidiOutputEngine(Engine &engine, Model &model):
         _cvInRange[i] = _userSettings.get<CvInputRangeSetting>(cvRangeKeys[i]);
         _cvInMode[i] = _userSettings.get<CvInputModeSetting>(cvModeKeys[i]);
     }
+    memset(_matrixLastSent, 0xFF, sizeof(_matrixLastSent));
 }
 
 void MidiOutputEngine::reset() {
     for (int outputIndex = 0; outputIndex < CONFIG_MIDI_OUTPUT_COUNT; ++outputIndex) {
         resetOutput(outputIndex);
     }
+    memset(_matrixLastSent, 0xFF, sizeof(_matrixLastSent));
 }
 
 void MidiOutputEngine::update(bool forceSendCC) {
@@ -35,7 +40,8 @@ void MidiOutputEngine::update(bool forceSendCC) {
     // be conservative and make this 50 events per second
     bool sendCC = forceSendCC;
     uint32_t ticks = os::ticks();
-    if (ticks >= _lastSendCCTicks + os::time::ms(1000 / 50)) {
+    // subtraction form is safe across tick counter wrap-around
+    if (ticks - _lastSendCCTicks >= os::time::ms(1000 / 50)) {
         sendCC = true;
         _lastSendCCTicks = ticks;
     }
@@ -203,6 +209,25 @@ void MidiOutputEngine::sendMidi(MidiPort port, const MidiMessage &message) {
 }
 
 void MidiOutputEngine::sendCvIn(int cvInIndex, float cv) {
+    for (int outputIndex = 0; outputIndex < CONFIG_MIDI_OUTPUT_COUNT; ++outputIndex) {
+        const auto &output = _midiOutput.output(outputIndex);
+        if (output.event() == MidiOutput::Output::Event::ControlChange) {
+            auto controlSource = output.controlSource();
+            if (controlSource >= MidiOutput::Output::ControlSource::FirstCvIn &&
+                controlSource <= MidiOutput::Output::ControlSource::LastCvIn) {
+                int sourceIndex = int(controlSource) - int(MidiOutput::Output::ControlSource::FirstCvIn);
+                if (sourceIndex == cvInIndex) {
+                    int ccValue = cvInToCcValue(cvInIndex, cv);
+                    MidiPort port = MidiPort(output.target().port());
+                    int channel = output.target().channel();
+                    sendMidi(port, MidiMessage::makeControlChange(channel, output.controlNumber(), ccValue));
+                }
+            }
+        }
+    }
+}
+
+int MidiOutputEngine::cvInToCcValue(int cvInIndex, float cv) const {
     // read per-channel CV input range and mode settings
     float range = 5.0f;
     bool unipolar = false;
@@ -218,25 +243,43 @@ void MidiOutputEngine::sendCvIn(int cvInIndex, float cv) {
         range = 5.0f;
     }
 
-    for (int outputIndex = 0; outputIndex < CONFIG_MIDI_OUTPUT_COUNT; ++outputIndex) {
-        const auto &output = _midiOutput.output(outputIndex);
-        if (output.event() == MidiOutput::Output::Event::ControlChange) {
-            auto controlSource = output.controlSource();
-            if (controlSource >= MidiOutput::Output::ControlSource::FirstCvIn &&
-                controlSource <= MidiOutput::Output::ControlSource::LastCvIn) {
-                int sourceIndex = int(controlSource) - int(MidiOutput::Output::ControlSource::FirstCvIn);
-                if (sourceIndex == cvInIndex) {
-                    int ccValue;
-                    if (unipolar) {
-                        ccValue = clamp(int(cv / range * 127.0f), 0, 127);
-                    } else {
-                        ccValue = clamp(int((cv + range) / (2.0f * range) * 127.0f), 0, 127);
-                    }
-                    MidiPort port = MidiPort(output.target().port());
-                    int channel = output.target().channel();
-                    sendMidi(port, MidiMessage::makeControlChange(channel, output.controlNumber(), ccValue));
-                }
-            }
+    if (unipolar) {
+        return clamp(int(cv / range * 127.0f), 0, 127);
+    }
+    return clamp(int((cv + range) / (2.0f * range) * 127.0f), 0, 127);
+}
+
+void MidiOutputEngine::sendMatrixRouter() {
+    // Matrix Router phase 1: MOD / CV-in sources -> MIDI CC destinations.
+    // Called from the engine task at the ~50Hz CC rate; a CC is only sent
+    // when its value changed (48 connections x 1 byte of state).
+    for (int i = 0; i < MatrixRouter::MaxConnections; ++i) {
+        const auto &c = _matrixRouter.connection(i);
+
+        // dstCh > 15 are the SEQ/CV-out destination encodings (not implemented
+        // in the engine yet); amount 0 is documented as transparent = inactive
+        if (c.isEmpty() || c.dstCh > 15 || c.amount == 0) {
+            _matrixLastSent[i] = 0xFF;
+            continue;
+        }
+
+        int base;  // source value mapped to 0..127
+        if (c.srcType == MatrixRouter::SrcMod && c.srcIndex < CONFIG_MODULATOR_COUNT) {
+            base = _engine.modulatorEngine().currentValue(c.srcIndex);
+        } else if (c.srcType == MatrixRouter::SrcCVIn && c.srcIndex < CONFIG_CV_INPUT_CHANNELS) {
+            base = cvInToCcValue(c.srcIndex, _engine.cvInput().channel(c.srcIndex));
+        } else {
+            continue;  // NOTE sources not implemented in the engine yet
+        }
+
+        // bipolar attenuverter around centre: +100 = full range, -100 = inverted
+        int value = clamp(64 + ((base - 64) * c.amount) / 100, 0, 127);
+
+        if (uint8_t(value) != _matrixLastSent[i]) {
+            _matrixLastSent[i] = uint8_t(value);
+            MidiMessage message = MidiMessage::makeControlChange(c.dstCh, c.dstCC, value);
+            sendMidi(MidiPort::Midi, message);
+            sendMidi(MidiPort::UsbMidi, message);
         }
     }
 }

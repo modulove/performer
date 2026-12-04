@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <cstring>
 
+class VersionedSerializedWriter;
+class VersionedSerializedReader;
+
 // Visual patch-bay data model.
 //
 // Stores up to MaxConnections source→destination pairs, each with a
@@ -53,6 +56,13 @@ public:
     const Connection &connection(int i) const { return _connections[i]; }
           Connection &connection(int i)       { return _connections[i]; }
 
+    // Serialization (saved as part of the project, ProjectVersion37+).
+    void write(VersionedSerializedWriter &writer) const;
+    void read(VersionedSerializedReader &reader);
+
 private:
+    // Mark connections with out-of-range fields (corrupt/foreign files) as empty.
+    void validate();
+
     Connection _connections[MaxConnections];  // 48 × 5 = 240 bytes
 };
