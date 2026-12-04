@@ -23,6 +23,8 @@ void TopPage::init() {
         case Project::Event::ProjectCleared:
         case Project::Event::ProjectRead:
             // reset local state in pages
+            // (undo history refers to the previous project's tracks)
+            _context.model.undoManager().clear();
             pages.routing.reset();
             pages.midiOutput.reset();
             pages.song.reset();
@@ -99,6 +101,13 @@ void TopPage::keyPress(KeyPressEvent &event) {
         const char *description;
 
         if (_model.undoManager().undo(trackIndex, patternIndex, sequence, description)) {
+            if (_project.track(trackIndex).trackMode() != Track::TrackMode::Note) {
+                // track mode changed since the snapshot; restoring would hit
+                // the "invalid track mode" assert
+                showMessage("UNDO N/A");
+                event.consume();
+                return;
+            }
             // Restore the sequence
             Model::WriteLock lock;
             _project.setSelectedTrackIndex(trackIndex);
@@ -126,6 +135,13 @@ void TopPage::keyPress(KeyPressEvent &event) {
         const char *description;
 
         if (_model.undoManager().redo(trackIndex, patternIndex, sequence, description)) {
+            if (_project.track(trackIndex).trackMode() != Track::TrackMode::Note) {
+                // track mode changed since the snapshot; restoring would hit
+                // the "invalid track mode" assert
+                showMessage("REDO N/A");
+                event.consume();
+                return;
+            }
             // Restore the sequence
             Model::WriteLock lock;
             _project.setSelectedTrackIndex(trackIndex);
